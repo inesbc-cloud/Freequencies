@@ -14,7 +14,7 @@
 
 var MARKER = "fq_network"
 var markerField = { key: MARKER, label: "Freequencies network", type: "text" }
-var SKILLS = ["Door", "Bar", "Sound", "Lights", "Security", "Stage", "Visuals", "Photo / video", "Runner", "First aid", "Driving", "Design"]
+var SKILLS = ["Production", "Door", "Bar", "Sound", "Lights", "Security", "Stage", "Visuals", "Photo / video", "Runner", "First aid", "Driving", "Design"]
 
 function anchorOf(events, calId) {
     var best = null
