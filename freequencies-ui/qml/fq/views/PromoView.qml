@@ -106,7 +106,7 @@ Rectangle {
                 ColumnLayout {
                     id: ctl
                     width: parent.width - 8; spacing: 8
-                    DText { text: Fq.t("PROMO STUDIO"); size: 32; color: Fq.lime }
+                    DText { text: Fq.t("PROMO STUDIO"); size: 32; color: Fq.text }
 
                     Label_ { text: Fq.t("EVENT") }
                     Flow { Layout.fillWidth: true; spacing: 6

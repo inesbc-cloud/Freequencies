@@ -35,10 +35,10 @@ Rectangle {
         ScrollBar.vertical: ScrollBar {}
         ColumnLayout {
             id: col
-            width: parent.width - 12; spacing: 14
+            width: Math.min(parent.width - 12, 1080); x: (parent.width - width) / 2; spacing: 14   // a readable width, centred
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                DText { text: Fq.t("REPORTS"); size: 40; color: Fq.lime }
+                DText { text: Fq.t("REPORTS"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
                 Chip { text: Fq.t("Year"); on: rv.mode === "year"; onClicked: rv.mode = "year" }
                 Chip { text: Fq.t("Events"); on: rv.mode === "events"; onClicked: rv.mode = "events" }

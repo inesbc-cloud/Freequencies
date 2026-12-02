@@ -8,7 +8,7 @@ RowLayout {
     property string action: ""             // e.g. Fq.t("+ artist"); empty = none
     signal act()
     Layout.fillWidth: true; Layout.topMargin: 16; spacing: 8
-    FText { text: ">_ " + sec.label.toUpperCase(); color: Fq.lime; font.pixelSize: 12; font.letterSpacing: 1.2 }
+    FText { text: ">_ " + sec.label.toUpperCase(); color: Fq.sub; font.pixelSize: 12; font.letterSpacing: 1.2 }
     Rectangle { Layout.fillWidth: true; height: 1; color: Fq.line }
     FText {
         visible: sec.action !== ""; text: sec.action; color: am.containsMouse ? Fq.text : Fq.acid; font.pixelSize: 12

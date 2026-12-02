@@ -15,12 +15,12 @@ QtObject {
     readonly property var pal: ({
         classic: { ground: "#050805", mantle: "#0a110a", surface: "#111c11", surface2: "#1a2c1d", line: "#223a26", ink: "#050805",
                    text: "#d6efd6", sub: "#a3c4a3", faint: "#6f8f6f", lime: "#6ef600", acid: "#7bf686", signal: "#4aa8ff", bracket: "#2f6bff",
-                   warn: "#ffc531", red: "#ff5a4a", pink: "#ff6ad5",
+                   warn: "#ffc531", red: "#ff5a4a", pink: "#ff6ad5", listing: "#ff6ad5",
                    swatch: ["#6ef600", "#4aa8ff", "#ff6ad5", "#ffc531", "#3fe0d0", "#b98cff", "#ff8a3d", "#7bf686"] },
         // deep space, magenta and cyan, a limited 8-bit palette
         pixel:   { ground: "#0b0b2e", mantle: "#121247", surface: "#1a1a63", surface2: "#24248a", line: "#3a3ac8", ink: "#0b0b2e",
                    text: "#f4f4ff", sub: "#c2c2ff", faint: "#8c8cdc", lime: "#ff4fd8", acid: "#3ef0ff", signal: "#3ef0ff", bracket: "#8f6bff",
-                   warn: "#ffd93f", red: "#ff5c5c", pink: "#ff9bf0",
+                   warn: "#ffd93f", red: "#ff5c5c", pink: "#ff9bf0", listing: "#ff8a3d",
                    swatch: ["#ff4fd8", "#3ef0ff", "#ffd93f", "#5cff7a", "#ff8a3d", "#8f6bff", "#ff5c5c", "#f4f4ff"] }
     })
     readonly property var p: pal[skin] || pal.classic
@@ -40,6 +40,7 @@ QtObject {
     readonly property color warn:     p.warn
     readonly property color red:      p.red
     readonly property color pink:     p.pink
+    readonly property color listing:  p.listing   // other people's public events (Luma…): never a status colour
     // status colours (Hold / Confirmed / Cancelled), ADR 0001 §4
     readonly property color hold:     signal
     readonly property color confirmed: lime

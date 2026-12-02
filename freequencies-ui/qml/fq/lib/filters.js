@@ -7,6 +7,7 @@
 .import "tags.js" as Tags
 
 function empty() { return { status: {}, type: "", tag: "", venue: "" } }
+function count(f) { return !f ? 0 : Object.keys(f.status || {}).length + (f.type ? 1 : 0) + (f.tag ? 1 : 0) + (f.venue ? 1 : 0) }
 function isEmpty(f) { return !f || (Object.keys(f.status || {}).length === 0 && !f.type && !f.tag && !f.venue) }
 function withStatus(f, s) { var st = {}; for (var k in f.status) st[k] = true; if (st[s]) delete st[s]; else st[s] = true; return { status: st, type: f.type, tag: f.tag, venue: f.venue } }
 function with_(f, key, v) { var o = { status: f.status, type: f.type, tag: f.tag, venue: f.venue }; o[key] = (o[key] === v ? "" : v); return o }

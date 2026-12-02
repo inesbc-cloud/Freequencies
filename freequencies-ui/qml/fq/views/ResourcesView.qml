@@ -30,11 +30,12 @@ Rectangle {
     function setA(k, v) { var a = {}; for (var x in answers) a[x] = answers[x]; a[k] = v; answers = a }
     property alias dlgInspection: inspectionPopup
 
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: 20; spacing: 12
+    ColumnLayout {   // a readable width, centred
+        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.margins: 20; spacing: 12
+        width: Math.min(parent.width - 40, 960); anchors.horizontalCenter: parent.horizontalCenter
         RowLayout {
             Layout.fillWidth: true; spacing: 10
-            DText { text: Fq.t("RESOURCES"); size: 40; color: Fq.lime }
+            DText { text: Fq.t("RESOURCES"); size: 40; color: Fq.text }
             Item { Layout.fillWidth: true }
             Chip { text: Fq.t("Legal toolkit"); on: rs.tab === "legal"; onClicked: rs.tab = "legal" }
             Chip { text: Fq.t("Funding"); on: rs.tab === "funding"; onClicked: rs.tab = "funding" }

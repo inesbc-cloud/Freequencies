@@ -24,8 +24,9 @@ Rectangle {
     // Freequencies events: upcoming first (soonest), then the last month's that had a plan.
     readonly property var nights: {
         var ns = app.freqNights.filter(function (n) { return n.startTime > now - 30 * 86400000 || (n.recur && n.recur.freq) })
-        var up = ns.filter(function (n) { return n.startTime >= now - 86400000 }).sort(function (a, b) { return a.startTime - b.startTime })
-        var past = ns.filter(function (n) { return n.startTime < now - 86400000 && !!Production.planOf(n) })   // past ones only if they had a plan (for the debrief).sort(function (a, b) { return b.startTime - a.startTime })
+        var rec = function (n) { return !!(n.recur && n.recur.freq) }   // a series keeps coming: it's upcoming
+        var up = ns.filter(function (n) { return n.startTime >= now - 86400000 || rec(n) }).sort(function (a, b) { return a.startTime - b.startTime })
+        var past = ns.filter(function (n) { return n.startTime < now - 86400000 && !rec(n) && !!Production.planOf(n) }).sort(function (a, b) { return b.startTime - a.startTime })   // past ones only if they had a plan (for the debrief)
         return up.concat(past)
     }
     readonly property var night: app.prodNight || (nights.length ? nights[0] : null)
@@ -46,7 +47,7 @@ Rectangle {
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Fq.line }
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 14; spacing: 8
-                DText { text: Fq.t("PRODUCTION"); size: 34; color: Fq.lime }
+                DText { text: Fq.t("PRODUCTION"); size: 34; color: Fq.text }
                 FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; text: Fq.t("A working plan for each event, shared with everyone organising it.") }
                 FText { visible: pv.nights.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13; text: Fq.t("No events yet. Add one with + Event.") }
                 Flickable {
