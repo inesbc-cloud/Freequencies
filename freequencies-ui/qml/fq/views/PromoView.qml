@@ -32,8 +32,8 @@ Rectangle {
     Settings { id: saved; category: "freequencies-promo"; property string logo: ""; property string logoText: "" }
 
     readonly property double now: app.nowTick
-    // every calendar's events (not public listings); an event is optional: the fields below work on their own
-    readonly property var nights: app.events.filter(function (n) { return n.calendarId !== "fq-listings" && n.startTime > now - 7 * 86400000 })
+    // every calendar's events (not public listings, not the public copies of our own); an event is optional: the fields below work on their own
+    readonly property var nights: app.events.filter(function (n) { return n.calendarId !== "fq-listings" && String(n.id).indexOf("pub-") !== 0 && n.startTime > now - 7 * 86400000 })
                                     .sort(function (a, b) { return a.startTime - b.startTime })
     property bool noEvent: false
     readonly property var night: noEvent ? null : ((nightId ? app.eventById(nightId) : null) || (nights.length ? nights[0] : null))
@@ -131,6 +131,33 @@ Rectangle {
                         Field { Layout.fillWidth: true; placeholderText: Fq.t("Or type an artist name"); onTextEdited: ps.artist = text }
                     }
 
+                    Label_ { text: Fq.t("NAME OF THE EVENT") }
+                    Field { id: titleIn; Layout.fillWidth: true; placeholderText: ps.night ? ps.night.title : Fq.t("What's the event called?") }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 8
+                        ColumnLayout { Layout.fillWidth: true; spacing: 4; Label_ { text: Fq.t("DATE") }
+                            Field { id: dateIn; Layout.fillWidth: true; placeholderText: ps.night ? Fq.fmtDate(new Date(ps.night.startTime), "dd/MM/yyyy") : "17/12/2026" } }
+                        ColumnLayout { spacing: 4; Label_ { text: Fq.t("STARTS") } Field { id: startIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.startTime), "hh:mm") : "22:00" } }
+                        ColumnLayout { spacing: 4; Label_ { text: Fq.t("ENDS") } Field { id: endIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.endTime), "hh:mm") : "04:00" } }
+                    }
+                    FText { visible: !!ps.times && !!ps.times.error; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 11; text: ps.times && ps.times.error ? Fq.t(ps.times.error) : "" }
+                    Label_ { text: Fq.t("VENUE") }
+                    Field { id: venueIn; Layout.fillWidth: true; placeholderText: ps.night ? (Nights.fieldOf(ps.night, "venue") || ps.night.location || Fq.t("Where it happens")) : Fq.t("Where it happens") }
+                    Label_ { text: Fq.t("LINE-UP") }
+                    Field { id: lineupIn; Layout.fillWidth: true; placeholderText: ps.lineup.length && !ps.manualLineup.length ? ps.lineup.map(function (b) { return b.name }).join(", ") : Fq.t("Names, separated by commas (optional)") }
+                    ColumnLayout {
+                        visible: ps.tpl === "tickets"; Layout.fillWidth: true; spacing: 6
+                        Flow { Layout.fillWidth: true; spacing: 6
+                            Chip { text: Fq.t("On sale"); on: ps.ticket === "onsale"; onClicked: ps.ticket = "onsale" }
+                            Chip { text: Fq.t("Last tickets"); on: ps.ticket === "last"; onClicked: ps.ticket = "last" }
+                            Chip { text: Fq.t("Sold out"); on: ps.ticket === "soldout"; onClicked: ps.ticket = "soldout" }
+                            Chip { text: Fq.t("Free entry"); on: ps.ticket === "free"; onClicked: ps.ticket = "free" } }
+                        Field { id: priceIn; Layout.fillWidth: true; placeholderText: Details.priceLabel(ps.det) || Fq.t("Price, e.g. 8 EUR at the door") }
+                    }
+                    Label_ { text: Fq.t("EXTRA LINE (OPTIONAL)") }
+                    Field { id: extraIn; Layout.fillWidth: true; placeholderText: ps.tpl === "thanks" ? Fq.t("e.g. see you in January") : Fq.t("e.g. live from the studio") }
+
+                    Label_ { text: Fq.t("PHOTO, LOGO AND LOOK"); Layout.topMargin: 6 }
                     Rectangle {   // photo: stays on this computer
                         Layout.fillWidth: true; Layout.preferredHeight: 74; color: "transparent"; border.width: 1; border.color: Fq.sub
                         Column { anchors.centerIn: parent; spacing: 2
@@ -161,32 +188,6 @@ Rectangle {
                         Item { width: 10; height: 1 }
                         Chip { text: Fq.t("EN"); on: ps.lang === "en"; onClicked: ps.lang = "en" }
                         Chip { text: Fq.t("PT"); on: ps.lang === "pt"; onClicked: ps.lang = "pt" } }
-
-                    Label_ { text: Fq.t("NAME OF THE EVENT") }
-                    Field { id: titleIn; Layout.fillWidth: true; placeholderText: ps.night ? ps.night.title : Fq.t("What's the event called?") }
-                    RowLayout {
-                        Layout.fillWidth: true; spacing: 8
-                        ColumnLayout { Layout.fillWidth: true; spacing: 4; Label_ { text: Fq.t("DATE") }
-                            Field { id: dateIn; Layout.fillWidth: true; placeholderText: ps.night ? Fq.fmtDate(new Date(ps.night.startTime), "yyyy-MM-dd") : "2026-12-17" } }
-                        ColumnLayout { spacing: 4; Label_ { text: Fq.t("STARTS") } Field { id: startIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.startTime), "hh:mm") : "22:00" } }
-                        ColumnLayout { spacing: 4; Label_ { text: Fq.t("ENDS") } Field { id: endIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.endTime), "hh:mm") : "04:00" } }
-                    }
-                    FText { visible: !!ps.times && !!ps.times.error; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 11; text: ps.times && ps.times.error ? Fq.t(ps.times.error) : "" }
-                    Label_ { text: Fq.t("VENUE") }
-                    Field { id: venueIn; Layout.fillWidth: true; placeholderText: ps.night ? (Nights.fieldOf(ps.night, "venue") || ps.night.location || Fq.t("Where it happens")) : Fq.t("Where it happens") }
-                    Label_ { text: Fq.t("LINE-UP") }
-                    Field { id: lineupIn; Layout.fillWidth: true; placeholderText: ps.lineup.length && !ps.manualLineup.length ? ps.lineup.map(function (b) { return b.name }).join(", ") : Fq.t("Names, separated by commas (optional)") }
-                    ColumnLayout {
-                        visible: ps.tpl === "tickets"; Layout.fillWidth: true; spacing: 6
-                        Flow { Layout.fillWidth: true; spacing: 6
-                            Chip { text: Fq.t("On sale"); on: ps.ticket === "onsale"; onClicked: ps.ticket = "onsale" }
-                            Chip { text: Fq.t("Last tickets"); on: ps.ticket === "last"; onClicked: ps.ticket = "last" }
-                            Chip { text: Fq.t("Sold out"); on: ps.ticket === "soldout"; onClicked: ps.ticket = "soldout" }
-                            Chip { text: Fq.t("Free entry"); on: ps.ticket === "free"; onClicked: ps.ticket = "free" } }
-                        Field { id: priceIn; Layout.fillWidth: true; placeholderText: Details.priceLabel(ps.det) || Fq.t("Price, e.g. 8 EUR at the door") }
-                    }
-                    Label_ { text: Fq.t("EXTRA LINE (OPTIONAL)") }
-                    Field { id: extraIn; Layout.fillWidth: true; placeholderText: ps.tpl === "thanks" ? Fq.t("e.g. see you in January") : Fq.t("e.g. live from the studio") }
 
                     FqButton { objectName: "promoSave"; Layout.fillWidth: true; Layout.topMargin: 6; text: Fq.t("Download PNG"); primary: true; enabled: !batchTimer.running
                         onClicked: { saveDialog.currentFile = "file://" + StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace(/^file:\/\//, "") + "/" + Promo.fileName(ps.tpl, titleIn.text || (ps.night ? ps.night.title : ""), ps.curArtist, ps.size); saveDialog.open() } }

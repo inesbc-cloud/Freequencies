@@ -6,6 +6,7 @@ import "../.."
 import "../lib/checklist.js" as Checklist
 import "../lib/money.js" as Money
 import "../lib/ext.js" as Ext
+import "../lib/details.js" as Details
 
 Win {
     id: ip
@@ -22,7 +23,7 @@ Win {
     // The date and time fields read and write local time.
     function pad(n) { return (n < 10 ? "0" : "") + n }
     function whenOf() {
-        var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIn.text.trim()), tm = /^(\d{1,2}):(\d{2})$/.exec(timeIn.text.trim() || "12:00")
+        var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(Details.isoDate(dateIn.text)), tm = /^(\d{1,2}):(\d{2})$/.exec(timeIn.text.trim() || "12:00")
         if (!dateIn.text.trim()) return null
         if (!dm || !tm) return undefined
         return new Date(+dm[1], +dm[2] - 1, +dm[3], +tm[1], +tm[2]).getTime()
@@ -33,7 +34,7 @@ Win {
         textIn.text = d.text || d.item || d.label || ""
         cat = d.cat || "other"; done = d.done === true
         var w = Ext.num(d.due) !== null ? d.due : Ext.num(d.when), dd = w !== null ? new Date(w) : null
-        dateIn.text = dd ? dd.getFullYear() + "-" + pad(dd.getMonth() + 1) + "-" + pad(dd.getDate()) : ""
+        dateIn.text = dd ? pad(dd.getDate()) + "/" + pad(dd.getMonth() + 1) + "/" + dd.getFullYear() : ""
         timeIn.text = dd ? pad(dd.getHours()) + ":" + pad(dd.getMinutes()) : "12:00"
         extraOpen(d)
         open(); textIn.forceActiveFocus()

@@ -17,7 +17,7 @@ Rectangle {
     SkinDeco { anchors.fill: parent; strength: 0.6 }
     readonly property double now: app.nowTick
     readonly property var occs: app.expandEvents(app.freqNights, now - 86400000, now + 60 * 86400000)
-    readonly property var items: Home.attention(occs, app.fundingAnchor, now, Fq.t)
+    readonly property var items: Home.attention(occs, app.fundingAnchor, now, Fq.t, app.freqNights)
     readonly property var soon: Home.upcoming(occs, now, 21)
     readonly property var st: Home.stats(occs, now)
     readonly property var elsewhere: app.listingEvents.filter(function (e) { return e.startTime >= now - 3600000 && e.startTime <= now + 7 * 86400000 }).sort(function (a, b) { return a.startTime - b.startTime }).slice(0, 8)

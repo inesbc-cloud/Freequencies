@@ -21,11 +21,11 @@ Rectangle {
     color: Fq.ground
     property string mod: ""
     readonly property double now: app.nowTick
-    // Freequencies nights: upcoming first (soonest), then the last month's.
+    // Freequencies events: upcoming first (soonest), then the last month's that had a plan.
     readonly property var nights: {
         var ns = app.freqNights.filter(function (n) { return n.startTime > now - 30 * 86400000 || (n.recur && n.recur.freq) })
         var up = ns.filter(function (n) { return n.startTime >= now - 86400000 }).sort(function (a, b) { return a.startTime - b.startTime })
-        var past = ns.filter(function (n) { return n.startTime < now - 86400000 }).sort(function (a, b) { return b.startTime - a.startTime })
+        var past = ns.filter(function (n) { return n.startTime < now - 86400000 && !!Production.planOf(n) })   // past ones only if they had a plan (for the debrief).sort(function (a, b) { return b.startTime - a.startTime })
         return up.concat(past)
     }
     readonly property var night: app.prodNight || (nights.length ? nights[0] : null)

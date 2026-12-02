@@ -8,6 +8,7 @@ import ".."
 import "../.."
 import "../lib/funding.js" as Funding
 import "../lib/ext.js" as Ext
+import "../lib/details.js" as Details
 
 Win {
     id: fp
@@ -32,7 +33,7 @@ Win {
         funderIn.text = d.funder || ""; yearIn.text = d.year ? String(d.year) : ""
         amountIn.text = k === "fund-app" ? (typeof d.amount === "number" ? String(d.amount) : "") : (d.amount || "")
         curIn.text = d.currency || "EUR"; applicantIn.text = d.applicant || ""
-        urlIn.text = d.url || ""; deadlineIn.text = d.deadline || ""; notesIn.text = d.notes || ""
+        urlIn.text = d.url || ""; deadlineIn.text = Details.showDate(d.deadline || ""); notesIn.text = d.notes || ""
         open(); titleIn.forceActiveFocus()
     }
     function removeDoc(cid) {
@@ -43,7 +44,7 @@ Win {
         var r = kind === "fund-app"
             ? Funding.appData({ title: titleIn.text, funder: funderIn.text, year: yearIn.text, amount: amountIn.text, currency: curIn.text,
                                 area: area, applicant: applicantIn.text, notes: notesIn.text, url: urlIn.text, docs: allDocs })
-            : Funding.linkData({ name: titleIn.text, url: urlIn.text, deadline: deadlineIn.text, amount: amountIn.text, area: area,
+            : Funding.linkData({ name: titleIn.text, url: urlIn.text, deadline: Details.isoDate(deadlineIn.text), amount: amountIn.text, area: area,
                                  rolling: rolling, notes: notesIn.text })
         if (r.error) { app.notify(r.error, true); return }
         app.postFunding(Ext.item(kind, "", r.data, id_ || (kind + ":" + Ext.rnd())), id_ ? "Updated" : "Added to the library",
@@ -78,7 +79,7 @@ Win {
                     Label_ { text: fp.kind === "fund-app" ? Fq.t("AMOUNT AWARDED") : Fq.t("AMOUNT (OPTIONAL)") }
                     Field { id: amountIn; Layout.fillWidth: true; placeholderText: fp.kind === "fund-app" ? "15000" : Fq.t("up to 20 000 EUR") } }
                 ColumnLayout { visible: fp.kind === "fund-app"; spacing: 4; Label_ { text: Fq.t("CURRENCY") } Field { id: curIn; Layout.preferredWidth: 70 } }
-                ColumnLayout { visible: fp.kind === "fund-link"; spacing: 4; Label_ { text: Fq.t("DEADLINE") } Field { id: deadlineIn; Layout.preferredWidth: 120; placeholderText: "2027-01-31" } }
+                ColumnLayout { visible: fp.kind === "fund-link"; spacing: 4; Label_ { text: Fq.t("DEADLINE") } Field { id: deadlineIn; Layout.preferredWidth: 120; placeholderText: "31/01/2027" } }
             }
             Flow { visible: fp.kind === "fund-link"; Layout.fillWidth: true; spacing: 6
                 Chip { text: Fq.t("Rolling / always open"); on: fp.rolling; onClicked: fp.rolling = !fp.rolling } }
