@@ -92,6 +92,7 @@ Rectangle {
                     delegate: FText { required property var modelData; Layout.fillWidth: true; Layout.topMargin: 4; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
                         text: "ℹ " + Clashes.busyLine(modelData, modelData.other ? Fq.fmtDateTime(new Date(modelData.other.startTime), "d MMM") : "") }
                 }
+                WeatherSection { app: panel.app; occ: panel.occ; night: panel.night }
                 QuickFields { app: panel.app; night: panel.night; canEdit: panel.canEdit }
                 DetailsSection { app: panel.app; night: panel.night; canEdit: panel.canEdit }
                 ResultsSection { app: panel.app; night: panel.night }

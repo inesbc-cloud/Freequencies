@@ -1,7 +1,7 @@
 .pragma library
 // Network: what collectives share with each other, in the Lisboa community calendar (ADR 0011).
 // Like the Funding library, it lives on one anchor event there (field fq_network = "anchor"):
-//   "venue"   a venue in the directory          { name, area, capacity, access, tech, contact, deal, notes }
+//   "venue"   a venue in the directory          { name, area, capacity, access, tech, contact, deal, notes, outdoor, coords }
 //   "gear"    something a collective can lend   { item, qty, owner, contact, notes }
 //   "borrow"  a request to borrow gear          { gear, who, from, to, note }
 //   "reply"   the lender's answer (newest wins) { borrow, status: "ok" | "no" | "returned" }
@@ -43,7 +43,8 @@ function f(k, l, type, opts, max) { var x = { k: k, l: l, type: type || "text" }
 var SPECS = {
     venue: { t: "Venue", fields: [f("name", "Name", "text"), f("area", "Neighbourhood", "text"), f("capacity", "Capacity", "num"),
                                   f("access", "Accessibility", "long"), f("tech", "Sound, lights, backline", "long"), f("deal", "Usual deal", "text"),
-                                  f("contact", "Contact (shared with Lisboa members)", "text"), f("notes", "Notes", "long")], need: ["name"] },
+                                  f("contact", "Contact (shared with Lisboa members)", "text"), f("notes", "Notes", "long"),
+                                  f("outdoor", "Outdoors?", "pick", ["No", "Yes", "Partly"]), f("coords", "Coordinates for the weather (optional, e.g. 38.7139, -9.1334)", "text")], need: ["name"] },
     gear:  { t: "Gear", fields: [f("item", "What", "text"), f("qty", "How many", "num"), f("owner", "Lent by (collective)", "text"),
                                  f("contact", "Contact", "text"), f("notes", "Condition, pick-up, rules", "long")], need: ["item", "owner"] },
     crew:  { t: "Crew pool", fields: [f("name", "Your name", "text"), f("skills", "Skills", "multi", SKILLS), f("contact", "Contact", "text"),
@@ -84,6 +85,7 @@ function clean(kind, cells) {
     for (var j = 0; j < spec.need.length; j++) if (d[spec.need[j]] === undefined) return { error: "Fill in: %1", arg: spec.fields.filter(function (x) { return x.k === spec.need[j] })[0].l }
     if (kind === "poll" && d.options.length < 2) return { error: "A poll needs at least two options." }
     if (kind === "post" && d.status === undefined) d.status = "Open"
+    if (kind === "venue" && d.coords !== undefined && !/^\s*-?\d{1,2}(\.\d+)?\s*[,;\s]\s*-?\d{1,3}(\.\d+)?\s*$/.test(d.coords)) return { error: "Coordinates look like 38.7139, -9.1334." }
     return { data: d }
 }
 

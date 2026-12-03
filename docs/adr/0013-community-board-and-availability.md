@@ -1,4 +1,4 @@
-# 0013. Community board, "when can you?" polls, same-week notes
+# 0013. Community board, "when can you?" polls, same-week notes, weather
 
 Status: proposed · 2026-12-03 · 0.15.0
 
@@ -32,10 +32,22 @@ search box. "When can you?" sits under Polls in the event panel and in Network �
 Logic in `fq/lib/network.js` (`boardOf`, `answersOf`, `availTally`, `availCycle`) and
 `fq/lib/clashes.js` (`busy`, `busyLine`); tests in `test/community.test.mjs`.
 
+## Weather (added in the same release)
+
+Every night in the next 16 days shows its forecast in the event panel (indoors too: queues, load-in,
+turnout): sky, temperature range, rain chance and amount, wind, hour by hour. Heads-ups for rain
+(50%+ or 2 mm+), wind (40 km/h+), heat (35°C+), cold (5°C or less) and storms; they are louder (⚠)
+on outdoor nights, meaning tagged "outdoor" / "open air", or the venue is marked outdoors in the
+directory. The place is the venue's optional coordinates (new `coords` and `outdoor` fields on
+`venue`), else Lisbon.
+
+`freequencies_core` 0.2.0 gets `fetchWeather(lat, lon)`: Open-Meteo (free, no key), the URL built in
+C++ from two validated numbers. The view caches each place's forecast on this computer (Settings,
+never in Scala) and refetches after 3 hours. Logic in `fq/lib/weather.js`, tests in
+`test/weather.test.mjs`.
+
 ## Not now, and why
 
-- **Weather**: views have no network; it needs a fetch in `freequencies_core` (as the Luma feed
-  does), e.g. Open-Meteo for outdoor nights in the next 14 days. Next candidate.
 - **Map of venues**: each venue already links to OpenStreetMap; an embedded map needs Qt Location
   and tiles on Basecamp, untested there.
 - **Push notifications**: needs a Logos Messaging topic per calendar and Android background work.

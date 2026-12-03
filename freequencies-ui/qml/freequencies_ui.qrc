@@ -62,6 +62,7 @@
         <file>fq/lib/filters.js</file>
         <file>fq/FilterBar.qml</file>
         <file>fq/lib/clashes.js</file>
+        <file>fq/lib/weather.js</file>
         <file>fq/lib/venues.js</file>
         <file>fq/lib/analytics.js</file>
         <file>fq/views/VenuesView.qml</file>
@@ -97,6 +98,7 @@
         <file>fq/lib/network.js</file>
         <file>fq/popups/NetPopup.qml</file>
         <file>fq/sections/AvailCard.qml</file>
+        <file>fq/sections/WeatherSection.qml</file>
         <file>fq/sections/PollCard.qml</file>
         <file>fq/sections/PollsSection.qml</file>
         <file>fq/views/NetworkView.qml</file>

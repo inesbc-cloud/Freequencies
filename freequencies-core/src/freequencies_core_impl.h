@@ -8,7 +8,8 @@
  *
  * Basecamp gives ui_qml views no network access, so the view asks this core module for the public
  * listings feeds it shows in its calendar (Luma's official "What's Happening in Lisbon" feed for
- * now). The view names a feed by id; the address is fixed here, so nothing else can be fetched.
+ * now) and for weather forecasts (Open-Meteo). The view names a feed by id, or gives two numbers for
+ * the forecast; the addresses are fixed here, so nothing else can be fetched.
  *
  * Pure C++ (no Qt). Public methods are the module's API (logos-cpp-generator).
  */
@@ -23,4 +24,7 @@ public:
     std::string listFeeds() const;
     /// Fetch one feed by id. JSON: {"ok":true,"id":…,"body":"<ics text>","bytes":N} or {"ok":false,"error":…}.
     std::string fetchFeed(const std::string& feedId);
+    /// Hourly forecast (next 16 days) from Open-Meteo at a point given as decimal strings.
+    /// JSON: {"ok":true,"body":"<open-meteo json>"} or {"ok":false,"error":…}.
+    std::string fetchWeather(const std::string& lat, const std::string& lon);
 };

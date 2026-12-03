@@ -45,6 +45,7 @@ import "fq/lib/publiccopy.js" as Pub
 import "fq/lib/duplicate.js" as Dup
 import "fq/lib/filters.js" as Filters
 import "fq/lib/clashes.js" as Clashes
+import "fq/lib/weather.js" as Weather
 import "templates.js" as Tpl
 
 Item {
@@ -264,6 +265,7 @@ Item {
     readonly property color cLine:    Fq.line
 
     Component.onCompleted: Qt.callLater(function () {
+        root.loadWeatherCache()
         root.loadListingsCache()
         root.ready = root.hasBridge()
         if (root.ready) {
@@ -538,6 +540,37 @@ Item {
                 }
             })
         })(srcs[i])
+    }
+    // Weather (fq/lib/weather.js): Open-Meteo through freequencies_core, per place (the venue's
+    // coordinates from the Network directory, else Lisbon), cached on this computer for 3 hours.
+    Settings { id: weatherStore; category: "freequencies-weather"; property string cache: "" }
+    property var weather: ({})                // placeKey -> { at, hours } | { at, error }
+    property var weatherBusy: ({})
+    function loadWeatherCache() { try { var c = JSON.parse(weatherStore.cache || "{}"); if (c && typeof c === "object") root.weather = c } catch (e) {} }
+    function venueEntryOf(night) {
+        var v = Nights.fieldOf(night, "venue").trim().toLowerCase(); if (!v || !root.networkAnchor) return null
+        return Network.list(root.networkAnchor, "venue").filter(function (x) { return Ext.str(x.d.name).trim().toLowerCase() === v })[0] || null
+    }
+    function placeOf(night) { var e = root.venueEntryOf(night), c = e ? Weather.coordsOf(e.d.coords) : null; return c ? { c: c, named: true } : { c: Weather.LISBON, named: false } }
+    // The forecast summary for a night occurrence, or null; asks for a fetch when missing or stale.
+    function weatherOf(occ, night) {
+        if (!occ || !Weather.inRange(occ.startTime, occ.endTime, root.nowTick)) return null
+        var p = root.placeOf(night || occ), key = Weather.placeKey(p.c), wx = root.weather[key]
+        if ((!wx || root.nowTick - (wx.at || 0) > Weather.MAX_AGE_MS) && !root.weatherBusy[key]) Qt.callLater(function () { root.fetchWeather(p.c) })
+        return wx && wx.hours ? { sum: Weather.forWindow(wx, occ.startTime, occ.endTime), at: wx.at, named: p.named } : (wx && wx.error ? { error: wx.error } : null)
+    }
+    function fetchWeather(c) {
+        var key = Weather.placeKey(c); if (root.weatherBusy[key]) return
+        var b = {}; for (var k in root.weatherBusy) b[k] = root.weatherBusy[k]; b[key] = true; root.weatherBusy = b
+        root.callVia("freequencies_core", "fetchWeather", [c.lat.toFixed(4), c.lon.toFixed(4)], function (r) {
+            var res = root.j(r, {}), wx = res && res.ok ? Weather.parse(res.body, Date.now()) : null
+            var w = {}, now = Date.now()
+            for (var k2 in root.weather) if (root.weather[k2] && now - (root.weather[k2].at || 0) < 2 * 86400000) w[k2] = root.weather[k2]
+            w[key] = wx || { at: now, error: (res && res.error) || "the Freequencies Core module (0.2.0+) isn't installed", hours: (root.weather[key] || {}).hours }
+            root.weather = w
+            try { weatherStore.cache = JSON.stringify(w) } catch (e) {}
+            var b2 = {}; for (var k3 in root.weatherBusy) if (k3 !== key) b2[k3] = root.weatherBusy[k3]; root.weatherBusy = b2
+        })
     }
     Timer { interval: 3600000; repeat: true; running: root.ready; onTriggered: root.fetchListings() }
     Timer { interval: 8000; repeat: false; running: root.ready; onTriggered: root.fetchListings() }
