@@ -96,6 +96,7 @@
         <file>fq/NavTab.qml</file>
         <file>fq/lib/network.js</file>
         <file>fq/popups/NetPopup.qml</file>
+        <file>fq/sections/AvailCard.qml</file>
         <file>fq/sections/PollCard.qml</file>
         <file>fq/sections/PollsSection.qml</file>
         <file>fq/views/NetworkView.qml</file>

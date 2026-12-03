@@ -579,6 +579,12 @@ Item {
     }
     function deleteNet(id, cb) { if (root.networkAnchor) root.deleteItem(root.networkAnchor, id, Fq.t("Removed"), cb) }
     // A vote on a poll (on an event or the network): the newest per person counts.
+    // Availability polls (fq/lib/network.js availTally): my newest answer replaces my older ones.
+    Settings { id: availStore; category: "freequencies-avail"; property string name: "" }
+    property alias availName: availStore.name
+    function answerAvail(ev, availId, ans) {
+        root.putLatest(ev, "avail-ans", { avail: availId, name: root.availName, yes: ans.yes, maybe: ans.maybe }, "", function (d) { return d.avail === availId })
+    }
     function vote(ev, pollId, choice) { root.putLatest(ev, "vote", { poll: pollId, choice: choice }, Fq.t("Voted"), function (d) { return d.poll === pollId }) }
     // My address on a calendar (who "me" is for votes and ownership).
     function meOn(ev) { var c = ev ? (root.calById(ev.calendarId) || null) : null; return c ? (c.authorAddr || "") : "" }
@@ -1063,6 +1069,15 @@ Item {
         return Clashes.clashes(root.expandEvents(root.freqNights, a, b))
     }
     function nightClashesOf(ev) { return (ev && ev.seriesId !== undefined && root.nightClashMap[Clashes.occKey(ev)]) || [] }
+    // Softer notes (same week, 3+ nights a month): over the same span, not counted in the ⚠ marks.
+    readonly property var nightBusyMap: {
+        var first = new Date(root.viewMonth.getFullYear(), root.viewMonth.getMonth(), 1)
+        var a = new Date(first.getFullYear(), first.getMonth() - 1, 1).getTime(), b = new Date(first.getFullYear(), first.getMonth() + 2, 1).getTime()
+        var sd = new Date(root.selectedDay); sd.setHours(0, 0, 0, 0)
+        a = Math.min(a, new Date(sd.getFullYear(), sd.getMonth(), 1).getTime()); b = Math.max(b, new Date(sd.getFullYear(), sd.getMonth() + 1, 1).getTime())
+        return Clashes.busy(root.expandEvents(root.freqNights, a, b))
+    }
+    function nightBusyOf(ev) { return (ev && ev.seriesId !== undefined && root.nightBusyMap[Clashes.occKey(ev)]) || [] }
 
     function eventsOnDay(d) {
         var ds = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime()

@@ -32,6 +32,36 @@ function people(o) {
     for (var i = 0; i < lu.length; i++) if (lu[i].status !== "cancelled") out[Lineup.artistKey(lu[i])] = lu[i].name
     return out
 }
+// Softer than a clash (not counted in the ⚠ marks): the same artist or named crew member on another
+// night in the same Monday–Sunday week (not already a clash), and anyone on 3+ nights in one month.
+// occKey -> [{ kind: "week", name, other } | { kind: "month", name, count }]
+function weekKey(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime() }
+function monthKey(t) { var d = new Date(t); return d.getFullYear() + "-" + d.getMonth() }
+function busy(occs, monthMax) {
+    var xs = occs.filter(live), out = {}, max = monthMax || 3
+    function add(o, x) { var k = occKey(o); (out[k] = out[k] || []).push(x) }
+    var ppl = xs.map(people)
+    for (var a = 0; a < xs.length; a++) for (var b = a + 1; b < xs.length; b++) {
+        var p = xs[a], q = xs[b]
+        if (occKey(p) === occKey(q) || weekKey(p.startTime) !== weekKey(q.startTime)) continue
+        if (overlap(p, q) || dayKey(p.startTime) === dayKey(q.startTime)) continue   // already a clash
+        for (var key in ppl[a]) if (ppl[b][key]) { add(p, { kind: "week", name: ppl[a][key], other: q }); add(q, { kind: "week", name: ppl[b][key], other: p }) }
+    }
+    var months = {}   // month -> person key -> [index]
+    for (var i = 0; i < xs.length; i++) {
+        var mk = monthKey(xs[i].startTime), m = months[mk] = months[mk] || {}
+        for (var k2 in ppl[i]) (m[k2] = m[k2] || []).push(i)
+    }
+    for (var mk2 in months) for (var k3 in months[mk2]) {
+        var idx = months[mk2][k3]; if (idx.length < max) continue
+        idx.forEach(function (j) { add(xs[j], { kind: "month", name: ppl[j][k3], count: idx.length }) })
+    }
+    return out
+}
+function busyLine(c, when) {
+    return c.kind === "month" ? c.name + " is on " + c.count + " nights this month"
+                              : c.name + " is also on " + (c.other.title || "another event") + " the same week, " + when
+}
 function line(c, when) {
     return c.kind === "venue" ? "⚠ " + c.name + " is also booked for " + (c.other.title || "another event") + ", " + when
                               : "⚠ " + c.name + " is also on " + (c.other.title || "another event") + ", " + when
