@@ -65,3 +65,10 @@ test("busy: same artist or crew in the same week (not a clash), and 3+ nights in
   assert.match(C.busyLine(m[C.occKey(a)].find((x) => x.kind === "week"), "6 Dec"), /same week/);
   assert.match(C.busyLine({ kind: "month", name: "X", count: 3 }, ""), /3 nights this month/);
 });
+test("press: media contacts need a name and where they come from; sorted by name", () => {
+  assert.match(N.clean("media", { name: "Rita" }).error, /Fill in/);
+  const ok = N.clean("media", { name: "Rita", outlet: "Rádio Quântica", role: "Radio", beats: ["Experimental", "Nope"], source: N.MEDIA_SOURCES[1] });
+  assert.deepEqual(plain(ok.data), { name: "Rita", outlet: "Rádio Quântica", role: "Radio", beats: ["Experimental"], source: N.MEDIA_SOURCES[1] });
+  const anchor = { ext: [it("media", { name: "Zé", source: N.MEDIA_SOURCES[0] }, "m1"), it("media", { name: "Ana", source: N.MEDIA_SOURCES[0] }, "m2")] };
+  assert.deepEqual(plain(N.list(anchor, "media").map((m) => m.d.name)), ["Ana", "Zé"]);
+});

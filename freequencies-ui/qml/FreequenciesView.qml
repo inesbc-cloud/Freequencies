@@ -559,6 +559,15 @@ Item {
         if ((!wx || root.nowTick - (wx.at || 0) > Weather.MAX_AGE_MS) && !root.weatherBusy[key]) Qt.callLater(function () { root.fetchWeather(p.c) })
         return wx && wx.hours ? { sum: Weather.forWindow(wx, occ.startTime, occ.endTime), at: wx.at, named: p.named } : (wx && wx.error ? { error: wx.error } : null)
     }
+    // The calendar grid's day icons: Lisbon's forecast (one fetch for every day), within 16 days.
+    function dayWeather(date) {
+        var d = new Date(date); d.setHours(0, 0, 0, 0)
+        var t = d.getTime(), now = root.nowTick
+        if (t + 86400000 <= now || t >= now + Weather.HORIZON_DAYS * 86400000) return null
+        var key = Weather.placeKey(Weather.LISBON), wx = root.weather[key]
+        if ((!wx || now - (wx.at || 0) > Weather.MAX_AGE_MS) && !root.weatherBusy[key]) Qt.callLater(function () { root.fetchWeather(Weather.LISBON) })
+        return wx && wx.hours ? Weather.dayOf(wx, t) : null
+    }
     function fetchWeather(c) {
         var key = Weather.placeKey(c); if (root.weatherBusy[key]) return
         var b = {}; for (var k in root.weatherBusy) b[k] = root.weatherBusy[k]; b[key] = true; root.weatherBusy = b
@@ -1751,6 +1760,16 @@ Item {
                                     onClicked: { root.selectedDay = cell.cellDate; root.calMode = "week" } }
                             }
                         }
+                        FText {   // Freequencies: the day's weather in Lisbon (next 16 days)
+                            readonly property var wd: root.dayWeather(cell.cellDate)
+                            visible: !!wd; z: 2
+                            anchors.top: parent.top; anchors.right: parent.right; anchors.topMargin: 9; anchors.rightMargin: 7
+                            text: wd ? wd.icon + (wd.tMax !== null ? " " + wd.tMax + "°" : "") : ""
+                            color: wd && wd.wet ? Fq.warn : root.cFaint; font.pixelSize: 12
+                            ToolTip.visible: wtMA.containsMouse; ToolTip.delay: 400
+                            ToolTip.text: wd ? Fq.t(wd.label) + (wd.tMin !== null ? " · " + wd.tMin + "–" + wd.tMax + "°C" : "") + (wd.pop !== null ? " · " + Fq.t("rain %1%", [wd.pop]) : "") + " · Lisboa" : ""
+                            MouseArea { id: wtMA; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+                        }
                         MouseArea { id: cellMA; anchors.fill: parent; hoverEnabled: true; onClicked: root.selectedDay = cell.cellDate }
                         DropArea {
                             anchors.fill: parent
@@ -1785,6 +1804,8 @@ Item {
                                 Layout.fillWidth: true; spacing: 4
                                 FText { text: root.weekDays[index]; color: root.cSub; font.pixelSize: 12; font.weight: Theme.typography.weightMedium }
                                 Item { Layout.fillWidth: true }
+                                FText { readonly property var wd: root.dayWeather(modelData); visible: !!wd; font.pixelSize: 12
+                                    color: wd && wd.wet ? Fq.warn : root.cFaint; text: wd ? wd.icon + (wd.tMax !== null ? " " + wd.tMax + "°" : "") : "" }
                                 Rectangle {
                                     width: 20; height: 20; radius: 0; color: isToday ? root.cLime : "transparent"
                                     FText { anchors.centerIn: parent; text: modelData.getDate(); color: isToday ? root.cCrust : root.cText; font.pixelSize: 12; font.weight: isToday ? Theme.typography.weightMedium : Font.Normal }

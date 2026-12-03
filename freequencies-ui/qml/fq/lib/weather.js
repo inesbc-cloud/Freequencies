@@ -81,3 +81,10 @@ function isOutdoor(tags, venueEntry) {
     if (t.indexOf("outdoor") >= 0 || t.indexOf("open air") >= 0 || t.indexOf("open-air") >= 0) return true
     return !!(venueEntry && venueEntry.d && (venueEntry.d.outdoor === "Yes" || venueEntry.d.outdoor === "Partly"))
 }
+// A day at a glance for the calendar grid: 08:00 to midnight local (the hours events happen).
+function dayOf(wx, dayStart) {
+    var d = new Date(dayStart); d.setHours(0, 0, 0, 0)
+    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 8).getTime(), b = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
+    var s = forWindow(wx, a, b)
+    return s ? { icon: s.kind.icon, label: s.kind.label, tMin: s.tMin, tMax: s.tMax, pop: s.pop, wet: (s.pop !== null && s.pop >= 50) || s.rain >= 2 } : null
+}

@@ -15,7 +15,8 @@ Item {
     id: nv
     objectName: "networkView"
     property var app
-    property string tab: "board"             // board | venues | gear | crew | polls
+    property string tab: "board"             // board | venues | gear | crew | media | polls
+    property string beat: ""
     property string postType: ""
     property string postTopic: ""
     property string query: ""
@@ -27,6 +28,7 @@ Item {
     readonly property var gear: Network.search(Network.list(anchor, "gear"), query)
     readonly property var crew: Network.search(Network.list(anchor, "crew"), query).filter(function (c) { return !nv.skill || (c.d.skills || []).indexOf(nv.skill) >= 0 })
     readonly property var polls: anchor ? Network.pollsOf(anchor) : []
+    readonly property var media: Network.search(Network.list(anchor, "media"), query).filter(function (m) { return !nv.beat || (m.d.beats || []).indexOf(nv.beat) >= 0 })
     readonly property var avails: anchor ? Network.availsOf(anchor) : []
     readonly property var board: anchor ? Network.search(Network.boardOf(anchor, postType, postTopic, today), query) : []
     readonly property var usedVenues: app.venuesInUse
@@ -45,7 +47,7 @@ Item {
                 Layout.fillWidth: true; spacing: 10
                 DText { text: Fq.t("NETWORK"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
-                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "polls", l: "Polls" }]
+                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }]
                     delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: nv.tab === modelData.k; onClicked: { nv.tab = modelData.k; nv.query = ""; search.text = "" } } }
             }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
@@ -65,11 +67,11 @@ Item {
 
             RowLayout {
                 visible: !!nv.anchor; Layout.fillWidth: true; spacing: 8
-                Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
+                Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "media" ? Fq.t("Search press: name, outlet, city…") : nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
                     visible: nv.tab !== "polls"; onTextChanged: nv.query = text }
                 Item { visible: nv.tab === "polls"; Layout.fillWidth: true }
                 FqButton { visible: nv.tab === "polls"; text: Fq.t("+ When can you?"); onClicked: netPopup.openFor("avail", null, null) }
-                FqButton { primary: true; text: nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
+                FqButton { primary: true; text: nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
                     onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
             }
 
@@ -210,6 +212,41 @@ Item {
                                     delegate: Badge { required property var modelData; text: Fq.t(modelData); tone: Fq.acid } } }
                             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
                                 text: [cc.d.when || "", cc.d.contact || "", cc.d.notes || ""].filter(function (x) { return !!x }).join(" · ") }
+                        }
+                    }
+                }
+            }
+
+            // ── press / media contacts (members only) ──
+            FText { visible: !!nv.anchor && nv.tab === "media"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12
+                text: Fq.t("Members only: only people in the Lisboa calendar see this list, and it never goes into public copies. Add work contacts only, say where each one comes from, and remove anyone who asks.") }
+            Flow { visible: !!nv.anchor && nv.tab === "media"; Layout.fillWidth: true; spacing: 6
+                Chip { text: Fq.t("Everyone"); on: nv.beat === ""; onClicked: nv.beat = "" }
+                Repeater { model: Network.MEDIA_BEATS
+                    delegate: Chip { required property var modelData; text: Fq.t(modelData); on: nv.beat === modelData; onClicked: nv.beat = (nv.beat === modelData ? "" : modelData) } } }
+            FText { visible: !!nv.anchor && nv.tab === "media" && nv.media.length === 0; color: Fq.sub; font.pixelSize: 13
+                text: nv.query || nv.beat ? Fq.t("Nothing matches.") : Fq.t("No press contacts yet. Add journalists, radio hosts and zines who cover the scene.") }
+            GridLayout {
+                visible: !!nv.anchor && nv.tab === "media"; Layout.fillWidth: true; columns: Math.max(1, Math.floor(col.width / 320)); columnSpacing: -1; rowSpacing: -1
+                Repeater { model: nv.tab === "media" ? nv.media : []
+                    delegate: Rectangle {
+                        id: mc
+                        required property var modelData
+                        readonly property var d: modelData.d
+                        Layout.fillWidth: true; Layout.preferredHeight: mcc.implicitHeight + 22; color: Fq.mantle; border.width: Fq.bw; border.color: Fq.line
+                        ColumnLayout { id: mcc; x: 14; y: 11; width: parent.width - 28; spacing: 4
+                            RowLayout { Layout.fillWidth: true
+                                FText { Layout.fillWidth: true; font.pixelSize: 15; font.bold: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: mc.d.name || "" }
+                                Link { visible: mc.modelData.author === nv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("media", mc.modelData, null) } }
+                            FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
+                                text: [mc.d.role ? Fq.t(mc.d.role) : "", mc.d.outlet || "", mc.d.city || "", mc.d.lang || ""].filter(function (x) { return !!x }).join(" · ") }
+                            Flow { Layout.fillWidth: true; spacing: 4
+                                Repeater { model: mc.d.beats || []
+                                    delegate: Badge { required property var modelData; text: Fq.t(modelData); tone: Fq.acid } } }
+                            FText { visible: !!mc.d.contact; Layout.fillWidth: true; color: Fq.acid; font.pixelSize: 12; textFormat: Text.PlainText; text: mc.d.contact || ""
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nv.app.copyText(mc.d.contact) } }
+                            FText { visible: !!mc.d.notes; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 12; textFormat: Text.PlainText; maximumLineCount: 3; elide: Text.ElideRight; text: mc.d.notes || "" }
+                            FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11; textFormat: Text.PlainText; text: Fq.t("Source: %1", [Fq.t(mc.d.source || "—")]) }
                         }
                     }
                 }
