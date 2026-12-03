@@ -46,6 +46,9 @@ C++ from two validated numbers. The view caches each place's forecast on this co
 never in Scala) and refetches after 3 hours. Logic in `fq/lib/weather.js`, tests in
 `test/weather.test.mjs`.
 
+0.15.1: the month and week grids show each day's Lisbon forecast (icon and high, amber when rain is
+likely; hover for the range and rain chance), 08:00 to midnight, for the next 16 days.
+
 ## Not now, and why
 
 - **Map of venues**: each venue already links to OpenStreetMap; an embedded map needs Qt Location

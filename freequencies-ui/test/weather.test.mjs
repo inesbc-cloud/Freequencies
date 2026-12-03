@@ -38,3 +38,11 @@ test("weather: coordinates, range, outdoor nights, venue coords validated", () =
   assert.match(N.clean("venue", { name: "Jardim", coords: "somewhere" }).error, /Coordinates/);
   assert.deepEqual(plain(N.clean("venue", { name: "Jardim", outdoor: "Yes", coords: "38.71, -9.13" }).data), { name: "Jardim", outdoor: "Yes", coords: "38.71, -9.13" });
 });
+test("weather: a day at a glance covers 08:00 to midnight local", () => {
+  const rows = [];
+  for (let h = 0; h < 24; h++) rows.push([`2026-12-05T${String(h).padStart(2, "0")}:00`, h, h < 8 ? 90 : 20, h < 8 ? 5 : 0, 10, h < 8 ? 65 : 0]);
+  const off = -new Date(2026, 11, 5).getTimezoneOffset() * 60;
+  const d = W.dayOf(W.parse(om(off, rows)), new Date(2026, 11, 5, 15).getTime());
+  assert.equal(d.icon, "☀"); assert.equal(d.tMin, 8); assert.equal(d.tMax, 23); assert.equal(d.wet, false);
+  assert.equal(W.dayOf(W.parse(om(off, rows)), new Date(2026, 11, 9).getTime()), null);
+});
