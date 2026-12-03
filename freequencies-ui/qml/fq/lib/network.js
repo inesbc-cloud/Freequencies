@@ -8,6 +8,7 @@
 //   "crew"    a person in the crew pool         { name, skills: [..], contact, when, notes }   (they add themselves)
 //   "poll"    a quick poll                      { q, options: [..], closes }                   (also on any event)
 //   "vote"    one vote; the newest per person and poll counts { poll, choice }
+//   "media"   a press / media contact (members only) { name, outlet, role, beats: [..], contact, city, lang, notes, source }
 //   "post"    a community board post             { type, topic, title, text, offer, want, price, contact, until, status }
 //   "answer"  a reply under a post               { post, text }
 //   "avail"   an availability poll (also on any event)   { q, options: [..], closes }
@@ -18,6 +19,9 @@
 
 var MARKER = "fq_network"
 var markerField = { key: MARKER, label: "Freequencies network", type: "text" }
+var MEDIA_ROLES = ["Journalist", "Editor", "Radio", "Podcast", "Blog / zine", "Photographer", "Critic", "Other"]
+var MEDIA_BEATS = ["Electronic / club", "Experimental", "Live music", "Arts & culture", "Queer", "Local news", "Tech", "International"]
+var MEDIA_SOURCES = ["Public work contact (outlet's website, press page)", "They gave it to me / agreed to be listed", "Asked to be listed here"]
 var POST_TYPES = ["Looking for", "Offering", "Selling", "Buying", "Swap"]
 var POST_TOPICS = ["Band / project", "Gear", "Skills", "Space", "Other"]
 var POST_STATUS = ["Open", "Done"]
@@ -52,6 +56,10 @@ var SPECS = {
     borrow: { t: "Borrow", fields: [f("who", "Who's borrowing (collective)", "text"), f("from", "From (date)", "date"), f("to", "Until (date)", "date"),
                                     f("note", "Note for the lender", "long")], need: ["who", "from"] },
     poll:  { t: "Poll", fields: [f("q", "Question", "text"), f("options", "Options, one per line", "lines"), f("closes", "Closes (date, optional)", "date")], need: ["q", "options"] },
+    media: { t: "Media contact", fields: [f("name", "Name", "text"), f("outlet", "Outlet", "text"), f("role", "Role", "pick", MEDIA_ROLES),
+                                          f("beats", "Covers", "multi", MEDIA_BEATS), f("contact", "Work contact (email, phone or handle)", "text"),
+                                          f("city", "City", "text"), f("lang", "Languages", "text"), f("notes", "Notes (deadlines, what they like, last story)", "long"),
+                                          f("source", "Where this contact comes from", "pick", MEDIA_SOURCES)], need: ["name", "source"] },
     post:  { t: "Board post", fields: [f("type", "Kind of post", "pick", POST_TYPES), f("topic", "About", "pick", POST_TOPICS), f("title", "Title", "text"),
                                        f("text", "Details", "long"), f("offer", "What you can give (skills, a set, gear, a hand…)", "text"),
                                        f("want", "What you'd like in return (or nothing)", "text"), f("price", "Price (if selling)", "text"),
@@ -93,7 +101,7 @@ function clean(kind, cells) {
 function list(anchor, kind) {
     var out = Ext.itemsOf(anchor, kind)
     if (kind === "post") return out   // the board has its own order (boardOf)
-    var key = kind === "venue" || kind === "crew" ? "name" : kind === "gear" ? "item" : "q"
+    var key = kind === "venue" || kind === "crew" || kind === "media" ? "name" : kind === "gear" ? "item" : "q"
     out.sort(function (a, b) { return Ext.str(a.d[key]).localeCompare(Ext.str(b.d[key])) })
     return out
 }

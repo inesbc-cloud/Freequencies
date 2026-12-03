@@ -49,6 +49,14 @@ never in Scala) and refetches after 3 hours. Logic in `fq/lib/weather.js`, tests
 0.15.1: the month and week grids show each day's Lisbon forecast (icon and high, amber when rain is
 likely; hover for the range and rain chance), 08:00 to midnight, for the next 16 days.
 
+## Press list (0.15.2)
+
+Network gets a **Press** tab: media contacts (`media` on the Network anchor: name, outlet, role,
+beats, work contact, city, languages, notes, and a required `source`: public work contact / they
+agreed / they asked). Members only: it lives in the Lisboa calendar (joined by invite link) and is
+never part of a public copy. Each entry says where it came from (GDPR: lawful source, easy removal);
+whoever added an entry can edit or remove it.
+
 ## Not now, and why
 
 - **Map of venues**: each venue already links to OpenStreetMap; an embedded map needs Qt Location
