@@ -338,7 +338,7 @@ Item {
     readonly property var calPalette: Fq.swatch
     function calColor(calId) {
         if (!calId) return root.cBlue
-        if (calId === Listings.LISTINGS_CAL) return Fq.pink      // public listings: their own colour
+        if (calId === Listings.LISTINGS_CAL) return Fq.listing      // public listings: their own colour
         var h = 0
         for (var i = 0; i < calId.length; i++) h = (h * 31 + calId.charCodeAt(i)) >>> 0
         return root.calPalette[h % root.calPalette.length]
@@ -611,6 +611,9 @@ Item {
 
     // ── sections of the app: home · calendar (month/week/…/venues/analytics/funding) · production ──
     property string section: "home"
+    property bool showFilters: false          // the calendar's filter and colour rows, folded by default
+    readonly property string group: section === "calendar" || section === "production" || section === "reports" ? "events"
+                                  : section === "network" || section === "resources" ? "community" : section
     function showCalendar(mode) { root.section = "calendar"; if (mode) root.calMode = mode }
     function openOccurrence(occ) {
         if (!occ) return
@@ -1305,16 +1308,25 @@ Item {
     Header {
         id: fqHeader
         overdue: Checklist.overdueCount(root.freqNights, root.nowTick)
-        // the app's sections: one row of tabs, the calendar's own modes stay inside Calendar
-        // the app's sections (ADR 0010/0011): one row of tabs; the calendar's own modes stay inside Calendar
-        FqButton { objectName: "tabHome"; text: Fq.t("Home"); primary: root.section === "home"; onClicked: root.section = "home" }
-        FqButton { text: Fq.t("Calendar"); primary: root.section === "calendar"; onClicked: root.showCalendar("") }
-        FqButton { objectName: "tabProduction"; text: Fq.t("Production"); primary: root.section === "production"; onClicked: root.openProduction(null) }
-        FqButton { objectName: "tabPromo"; text: Fq.t("Promo"); primary: root.section === "promo"; onClicked: root.section = "promo" }
-        FqButton { objectName: "tabNetwork"; text: Fq.t("Network"); primary: root.section === "network"; onClicked: root.section = "network" }
-        FqButton { objectName: "tabResources"; text: Fq.t("Resources"); primary: root.section === "resources"; onClicked: root.section = "resources" }
-        FqButton { objectName: "tabReports"; text: Fq.t("Reports"); primary: root.section === "reports"; onClicked: root.section = "reports" }
+        // the app's sections (ADR 0012): four tabs; Events and Community have a second row
+        subTabs: root.group === "events" ? [{ k: "calendar", l: Fq.t("Calendar") }, { k: "production", l: Fq.t("Production") }, { k: "reports", l: Fq.t("Reports") }]
+               : root.group === "community" ? [{ k: "network", l: Fq.t("Network") }, { k: "resources", l: Fq.t("Resources") }] : []
+        subCur: root.section
+        onSubPicked: function (k) { if (k === "calendar") root.showCalendar(""); else if (k === "production") root.openProduction(null); else root.section = k }
+        onOverdueClicked: root.section = "home"
+        NavTab { objectName: "tabHome"; text: Fq.t("Home"); active: root.group === "home"; onClicked: root.section = "home" }
+        NavTab { objectName: "tabEvents"; text: Fq.t("Events"); active: root.group === "events"; onClicked: if (root.group !== "events") root.showCalendar("") }
+        NavTab { objectName: "tabPromo"; text: Fq.t("Promo"); active: root.group === "promo"; onClicked: root.section = "promo" }
+        NavTab { objectName: "tabCommunity"; text: Fq.t("Community"); active: root.group === "community"; onClicked: if (root.group !== "community") root.section = "network" }
+        Item { implicitWidth: 10 }
         FqButton { text: Fq.t("+ Event"); primary: true; onClicked: root.openQuickNight() }
+        Rectangle {   // HELP: emergency numbers, tonight's on-call contact and lawyer, your rights
+            objectName: "helpButton"
+            implicitWidth: helpT.implicitWidth + 22; implicitHeight: 32; color: helpMA.containsMouse ? Qt.darker(Fq.red, 1.2) : Fq.red
+            FText { id: helpT; anchors.centerIn: parent; text: Fq.t("HELP"); color: "#ffffff"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.5 }
+            MouseArea { id: helpMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: helpPopup.open() }
+        }
+        Item { implicitWidth: 6 }
         Row {   // language: EN | PT (compact, top right)
             spacing: 6
             Repeater {
@@ -1330,29 +1342,26 @@ Item {
         }
         anchors.top: soonBanner.bottom; anchors.left: parent.left; anchors.right: parent.right
     }
-    // HELP, bottom right beside the skins: emergency numbers, tonight's on-call contact and lawyer, your rights
-    Rectangle {
-        objectName: "helpButton"
-        z: 9000; width: helpT.implicitWidth + 22; height: 26; color: helpMA.containsMouse ? Qt.darker(Fq.red, 1.2) : Fq.red
-        anchors.right: skinRow.left; anchors.rightMargin: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 10
-        FText { id: helpT; anchors.centerIn: parent; text: Fq.t("HELP"); color: "#ffffff"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.5 }
-        MouseArea { id: helpMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: helpPopup.open() }
-    }
     HelpPopup { id: helpPopup; app: root }
     property alias dlgHelp: helpPopup
 
     // Skin switcher, bottom right: Classic · 8-bit (remembered)
     Row {
         id: skinRow
-        z: 9000; spacing: 4
-        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10
+        z: 9000; spacing: 10
+        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8
+        opacity: skinHover.hovered ? 1 : 0.55
+        HoverHandler { id: skinHover }
         Repeater {
             model: [{ k: "classic", l: "Classic" }, { k: "pixel", l: "8-bit" }]
-            delegate: Chip { required property var modelData; objectName: "skin_" + modelData.k; height: 22
-                text: Fq.t(modelData.l); on: Fq.skin === modelData.k; onClicked: Fq.setSkin(modelData.k) }
+            delegate: FText { required property var modelData; objectName: "skin_" + modelData.k
+                text: Fq.t(modelData.l); font.pixelSize: 11; font.bold: Fq.skin === modelData.k
+                color: Fq.skin === modelData.k ? Fq.lime : (skm.containsMouse ? Fq.text : Fq.faint)
+                MouseArea { id: skm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Fq.setSkin(modelData.k) } }
         }
     }
     function setSkin(k) { Fq.setSkin(k) }     // also used by the preview
+    Shortcut { sequence: "Ctrl+Shift+D"; onActivated: root.openDiag() }   // diagnostics (was a "debug" link in the sidebar)
 
     // The quick new-night form (name, date, venue, times, line-up; more details optional).
     property alias dlgQuickNight: quickNight
@@ -1401,6 +1410,12 @@ Item {
         anchors.top: fqHeader.bottom; anchors.left: parent.left
         anchors.right: parent.right; anchors.bottom: parent.bottom
         orientation: Qt.Horizontal
+        // thin, quiet dividers (the default handle was a bright grey bar); brighter while dragged
+        handle: Rectangle {
+            implicitWidth: 5; color: Fq.ground
+            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 1; height: parent.height
+                color: SplitHandle.pressed || SplitHandle.hovered ? Fq.lime : Fq.line }
+        }
 
         // ── pane 1: calendars sidebar ──────────────────────────────────────
         Rectangle {
@@ -1519,14 +1534,14 @@ Item {
                     Layout.fillWidth: true; implicitHeight: 40; radius: 0
                     color: joinMA.containsMouse ? root.cSurface : "transparent"
                     border.width: 1; border.color: root.cSurface2
-                    FText { anchors.centerIn: parent; text: Fq.t("Join calendar"); color: root.cText; font.pixelSize: 14 }
+                    FText { anchors.centerIn: parent; text: Fq.t("Join with a link"); color: root.cText; font.pixelSize: 14 }
                     MouseArea { id: joinMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinPopup.open() }
                 }
                 Rectangle {
                     Layout.fillWidth: true; implicitHeight: 40; radius: 0
                     color: idsMA.containsMouse ? root.cSurface : "transparent"
                     border.width: 1; border.color: root.cSurface2
-                    FText { anchors.centerIn: parent; text: Fq.t("👤 Identities"); color: root.cText; font.pixelSize: 14 }
+                    FText { anchors.centerIn: parent; text: Fq.t("👤 Who you are"); color: root.cText; font.pixelSize: 14 }
                     MouseArea { id: idsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.refreshIdentities(); identitiesPopup.open() } }
                 }
             }
@@ -1599,8 +1614,31 @@ Item {
                 // Freequencies (#24): Debug and + Night live in the app header, so the grid gets the width.
             }
 
-            ColourBar { app: root; Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium }
-            FilterBar { app: root; Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium; Layout.bottomMargin: 6 }
+            // filters and colours fold away (they were three rows of chips above the grid); the legend stays
+            RowLayout {
+                Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium; spacing: 6
+                    // filters and colours fold away (they were three rows of chips above the grid)
+                    Rectangle {
+                        objectName: "filtersToggle"
+                        readonly property int n: Filters.count(root.nightFilter)
+                        implicitWidth: filT.implicitWidth + 22; implicitHeight: 26
+                        color: root.showFilters || n ? Fq.surface2 : (filMA.containsMouse ? root.cSurface : "transparent")
+                        border.width: 1; border.color: n ? Fq.lime : root.cSurface2
+                        FText { id: filT; anchors.centerIn: parent; font.pixelSize: 13; color: parent.n ? Fq.text : root.cSub
+                            text: (parent.n ? Fq.t("Filters (%1)", [parent.n]) : Fq.t("Filters")) + (root.showFilters ? "  ▴" : "  ▾") }
+                        MouseArea { id: filMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.showFilters = !root.showFilters }
+                    }
+                    Link { visible: !Filters.isEmpty(root.nightFilter); text: Fq.t("clear filters"); Layout.leftMargin: 6; onClicked: root.nightFilter = Filters.empty() }
+                    Item { Layout.fillWidth: true }
+                    Repeater {
+                        model: root.legend
+                        delegate: Row { required property var modelData; spacing: 5
+                            Rectangle { width: 10; height: 10; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                            FText { text: Fq.t(modelData.label); color: Fq.sub; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 } }
+                    }
+            }
+            ColourBar { visible: root.showFilters; legend: false; app: root; Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium }
+            FilterBar { visible: root.showFilters; app: root; Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium; Layout.bottomMargin: 6 }
 
             RowLayout {
                 visible: root.calMode === "month"
@@ -2954,7 +2992,7 @@ Item {
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
         ColumnLayout {
             width: parent.width; spacing: Theme.spacing.medium
-            DText { text: (Fq.t("Identities")).toUpperCase(); color: root.cText; size: 30 }
+            DText { text: (Fq.t("Who you are")).toUpperCase(); color: root.cText; size: 30 }
             FText { text: Fq.t("Keys live in loam_core and never leave it. ★ = default for new calendars — tap an identity to make it the default.")
                 color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             Repeater {

@@ -6,6 +6,7 @@ import "lib/colour.js" as Colour
 Flow {
     id: cb
     property var app
+    property bool legend: true            // the colour key (shown elsewhere when false)
     spacing: 6
     FText { text: Fq.t("COLOUR BY"); color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2; height: 24; verticalAlignment: Text.AlignVCenter }
     Repeater {
@@ -19,9 +20,9 @@ Flow {
             MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: cb.app.colorBy = modelData.id }
         }
     }
-    Item { width: 10; height: 24 }
+    Item { width: 10; height: 24; visible: cb.legend }
     Repeater {
-        model: cb.app.legend
+        model: cb.legend ? cb.app.legend : []
         delegate: Row {
             required property var modelData
             height: 24; spacing: 5

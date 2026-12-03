@@ -35,10 +35,10 @@ Item {
         ScrollBar.vertical: ScrollBar {}
         ColumnLayout {
             id: col
-            width: parent.width - 12; spacing: 12
+            width: Math.min(parent.width - 12, 1080); x: (parent.width - width) / 2; spacing: 12   // a readable width, centred
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
-                DText { text: Fq.t("NETWORK"); size: 40; color: Fq.lime }
+                DText { text: Fq.t("NETWORK"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
                 Repeater { model: [{ k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "polls", l: "Polls" }]
                     delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: nv.tab === modelData.k; onClicked: { nv.tab = modelData.k; nv.query = ""; search.text = "" } } }

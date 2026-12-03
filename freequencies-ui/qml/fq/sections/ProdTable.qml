@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 import "../lib/production.js" as Production
+import "../lib/details.js" as Details
 
 ColumnLayout {
     id: pt
@@ -23,6 +24,7 @@ ColumnLayout {
         if (c.type === "check") return ""
         if (c.type === "money") return String(v) + " EUR"
         if (c.type === "tminus") return Production.tLabel(v)
+        if (c.type === "date") { var d = Details.parseDate(v); return d ? Fq.fmtDate(new Date(d.y, d.mo - 1, d.d), "ddd d MMM") : String(v) }
         return String(v)
     }
     function mainCol() { var cs = def ? def.cols.filter(function (c) { return c.type === "long" || c.type === "text" }) : []; return cs.length ? cs[0] : null }

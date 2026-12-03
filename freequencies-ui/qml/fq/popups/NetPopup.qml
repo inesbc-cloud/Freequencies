@@ -7,6 +7,7 @@ import ".."
 import "../.."
 import "../lib/network.js" as Network
 import "../lib/ext.js" as Ext
+import "../lib/details.js" as Details
 
 Win {
     id: np
@@ -24,13 +25,15 @@ Win {
     function openFor(k, it, tgt, ex, preset) {
         kind = k; item = it || null; target = tgt || null; extra = ex || {}
         var v = {}, d = it ? it.d : (preset || {})
-        Network.SPECS[k].fields.forEach(function (c) { var x = d[c.k]; v[c.k] = c.type === "lines" ? (Array.isArray(x) ? x.join("\n") : "") : c.type === "multi" ? (Array.isArray(x) ? x.slice() : []) : (x === undefined ? "" : String(x)) })
+        Network.SPECS[k].fields.forEach(function (c) { var x = d[c.k]; v[c.k] = c.type === "date" ? Details.showDate(x === undefined ? "" : String(x)) : c.type === "lines" ? (Array.isArray(x) ? x.join("\n") : "") : c.type === "multi" ? (Array.isArray(x) ? x.slice() : []) : (x === undefined ? "" : String(x)) })
         vals = v; open()
     }
     function setVal(k, x) { var v = {}; for (var key in vals) v[key] = vals[key]; v[k] = x; vals = v }
     function toggle(k, opt) { var a = (vals[k] || []).slice(), i = a.indexOf(opt); if (i >= 0) a.splice(i, 1); else a.push(opt); setVal(k, a) }
     function save() {
-        var r = Network.clean(kind, vals)
+        var vv = {}; for (var key in vals) vv[key] = vals[key]
+        spec.fields.forEach(function (c) { if (c.type === "date") vv[c.k] = Details.isoDate(vv[c.k]) })
+        var r = Network.clean(kind, vv)
         if (r.error) { app.notify(Fq.t(r.error, [Fq.t(r.arg || "")]), true); return }
         var data = r.data; for (var k in extra) data[k] = extra[k]
         var id = item ? item.id : ""
@@ -53,7 +56,7 @@ Win {
                     Layout.fillWidth: true; spacing: 4
                     Label_ { text: Fq.t(fd.modelData.l).toUpperCase() }
                     Field { visible: ["multi", "lines", "long"].indexOf(fd.modelData.type) < 0; Layout.fillWidth: true
-                        text: np.vals[fd.modelData.k] || ""; placeholderText: fd.modelData.type === "date" ? "2026-12-17" : ""
+                        text: np.vals[fd.modelData.k] || ""; placeholderText: fd.modelData.type === "date" ? "17/12/2026" : ""
                         onTextEdited: np.setVal(fd.modelData.k, text); onAccepted: np.save() }
                     TextArea {
                         visible: fd.modelData.type === "lines" || fd.modelData.type === "long"; Layout.fillWidth: true; Layout.preferredHeight: 70

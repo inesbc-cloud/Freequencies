@@ -93,6 +93,7 @@
         <file>fq/views/ReportsView.qml</file>
         <file>fq/SkinDeco.qml</file>
         <file>fq/PixelSprite.qml</file>
+        <file>fq/NavTab.qml</file>
         <file>fq/lib/network.js</file>
         <file>fq/popups/NetPopup.qml</file>
         <file>fq/sections/PollCard.qml</file>

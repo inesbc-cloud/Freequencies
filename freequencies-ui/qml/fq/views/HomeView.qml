@@ -17,7 +17,7 @@ Rectangle {
     SkinDeco { anchors.fill: parent; strength: 0.6 }
     readonly property double now: app.nowTick
     readonly property var occs: app.expandEvents(app.freqNights, now - 86400000, now + 60 * 86400000)
-    readonly property var items: Home.attention(occs, app.fundingAnchor, now, Fq.t)
+    readonly property var items: Home.attention(occs, app.fundingAnchor, now, Fq.t, app.freqNights)
     readonly property var soon: Home.upcoming(occs, now, 21)
     readonly property var st: Home.stats(occs, now)
     readonly property var elsewhere: app.listingEvents.filter(function (e) { return e.startTime >= now - 3600000 && e.startTime <= now + 7 * 86400000 }).sort(function (a, b) { return a.startTime - b.startTime }).slice(0, 8)
@@ -30,19 +30,16 @@ Rectangle {
         ScrollBar.vertical: ScrollBar {}
         ColumnLayout {
             id: col
-            width: parent.width - 12; spacing: 16
+            width: Math.min(parent.width - 12, 1280); x: (parent.width - width) / 2; spacing: 16   // centred on wide screens
 
             RowLayout {
                 Layout.fillWidth: true; spacing: 12
                 ColumnLayout {
                     spacing: -4
                     FText { text: Fq.fmtDate(new Date(hv.now), "dddd d MMMM").toUpperCase(); color: Fq.sub; font.pixelSize: 12; font.letterSpacing: 1.4 }
-                    DText { text: hv.items.length ? hv.items.length + (hv.items.length === 1 ? Fq.t(" THING NEEDS YOU") : Fq.t(" THINGS NEED YOU")) : Fq.t("ALL CALM"); size: 44; color: Fq.lime }
+                    DText { text: hv.items.length ? hv.items.length + (hv.items.length === 1 ? Fq.t(" THING NEEDS YOU") : Fq.t(" THINGS NEED YOU")) : Fq.t("ALL CALM"); size: 44; color: Fq.text }
                 }
                 Item { Layout.fillWidth: true }
-                FqButton { text: Fq.t("+ Event"); primary: true; onClicked: hv.app.openQuickNight() }
-                FqButton { text: Fq.t("Production"); onClicked: hv.app.openProduction(null) }
-                FqButton { text: Fq.t("Calendar"); onClicked: hv.app.showCalendar("month") }
             }
 
             // numbers
@@ -145,12 +142,12 @@ Rectangle {
                             readonly property var e: hv.elsewhere[index]
                             Layout.fillWidth: true; Layout.preferredHeight: elr.implicitHeight + 12
                             color: elMA.containsMouse ? Fq.surface : "transparent"; border.width: 1; border.color: Fq.line
-                            Rectangle { width: 4; height: parent.height; color: Fq.pink }
+                            Rectangle { width: 4; height: parent.height; color: Fq.listing }
                             MouseArea { id: elMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: hv.app.openNight(el.e) }
                             RowLayout {
                                 id: elr
                                 x: 14; y: 6; width: parent.width - 24; spacing: 10
-                                FText { text: Fq.fmtDate(new Date(el.e.startTime), "ddd d") + " " + Fq.fmtTime(new Date(el.e.startTime), "hh:mm"); color: Fq.pink; font.pixelSize: 12; Layout.preferredWidth: 96 }
+                                FText { text: Fq.fmtDate(new Date(el.e.startTime), "ddd d") + " " + Fq.fmtTime(new Date(el.e.startTime), "hh:mm"); color: Fq.listing; font.pixelSize: 12; Layout.preferredWidth: 96 }
                                 FText { Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 13; textFormat: Text.PlainText
                                     text: (el.e.title || "") + (Listings.venueOf(el.e) ? "  ·  " + Listings.venueOf(el.e) : "") }
                             }

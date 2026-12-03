@@ -16,7 +16,7 @@ ColumnLayout {
         Layout.fillWidth: true; spacing: 8
         Rectangle {
             width: 12; height: 12
-            color: lp.app.calHidden(Listings.LISTINGS_CAL) ? "transparent" : Fq.pink; border.width: 1; border.color: Fq.pink
+            color: lp.app.calHidden(Listings.LISTINGS_CAL) ? "transparent" : Fq.listing; border.width: 1; border.color: Fq.listing
             MouseArea { anchors.fill: parent; anchors.margins: -5; cursorShape: Qt.PointingHandCursor; onClicked: lp.app.toggleCalVisible(Listings.LISTINGS_CAL) }
         }
         FText { Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 13; color: Fq.text
@@ -34,7 +34,6 @@ ColumnLayout {
             text: Fq.t("Lisboa: one calendar for every collective's public events.") }
         Link { text: lp.app.lisboaBusy ? Fq.t("setting up…") : Fq.t("set up the Lisboa calendar →"); onClicked: lp.app.setupLisboa() }
     }
-    Link { text: "debug"; tone: Fq.faint; Layout.topMargin: 6; onClicked: lp.app.openDiag() }
     Link { visible: !!lp.app.communityCal && Nights.isEditorOf(lp.app.communityCal); Layout.leftMargin: 0; Layout.topMargin: 4
         text: Fq.t("copy the Lisboa join link"); onClicked: lp.app.copyLisboaLinks() }
 }

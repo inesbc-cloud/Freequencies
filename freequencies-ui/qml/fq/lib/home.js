@@ -18,7 +18,8 @@ function upcoming(occs, now, days) {
 }
 
 // One entry: { tone: "red"|"warn"|"info", text, sub, when, occ? , link? }
-function attention(occs, anchor, now, tr) {
+// allEvents (optional): every event, so overdue tasks on past events show too (the header counts them)
+function attention(occs, anchor, now, tr, allEvents) {
     tr = tr || function (s, a) { var o = s; (a || []).forEach(function (v, i) { o = o.split("%" + (i + 1)).join(String(v)) }); return o }
     var out = [], seenSeries = {}
     var list = upcoming(occs, now, 60)
@@ -47,6 +48,15 @@ function attention(occs, anchor, now, tr) {
         for (var p = 0; p < posts.length; p++)
             if (Checklist.postDueSoon(posts[p], now)) out.push({ tone: "info", text: (Ext.str(posts[p].d.text) || tr("A post")) + (posts[p].d.channel ? " (" + posts[p].d.channel + ")" : ""), sub: tr("Goes out soon · %1", [title]), when: posts[p].d.when, occ: o })
     }
+    // overdue tasks left on events that are already over (settle-up, thank-yous…)
+    ;(allEvents || []).forEach(function (e) {
+        var sid = e.seriesId || e.id
+        if (seenSeries[sid]) return
+        seenSeries[sid] = true
+        Checklist.tasksOf(e).forEach(function (t) {
+            if (Checklist.overdue(t, now)) out.push({ tone: "red", text: Ext.str(t.d.text) || tr("A task"), sub: tr("Overdue · %1", [e.title || "(untitled)"]), when: t.d.due, occ: e })
+        })
+    })
     var links = Funding.linksOf(anchor, now)
     for (var l = 0; l < links.length; l++)
         if (Funding.deadlineState(links[l].d, now) === "soon") {

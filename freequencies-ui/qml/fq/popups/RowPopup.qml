@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import ".."
 import "../.."
 import "../lib/production.js" as Production
+import "../lib/details.js" as Details
 
 Win {
     id: rp
@@ -25,13 +26,16 @@ Win {
         var cols = def ? def.cols : []
         for (var i = 0; i < cols.length; i++) {
             var k = cols[i].k
-            v[k] = c[k] !== undefined ? c[k] : (cols[i].type === "check" ? false : cols[i].type === "select" && cols[i].opts ? cols[i].opts[0] : "")
+            v[k] = c[k] !== undefined ? (cols[i].type === "date" ? Details.showDate(c[k]) : c[k]) : (cols[i].type === "check" ? false : cols[i].type === "select" && cols[i].opts ? cols[i].opts[0] : "")
         }
         vals = v
         open()
     }
     function setVal(k, x) { var v = {}; for (var key in vals) v[key] = vals[key]; v[k] = x; vals = v }
-    function save() { app.saveRow(night, table, row, vals, function (ok) { if (ok) rp.close() }) }
+    function save() {
+        var vv = {}; for (var key in vals) vv[key] = vals[key]
+        ;(def ? def.cols : []).forEach(function (c) { if (c.type === "date") vv[c.k] = Details.isoDate(vv[c.k]) })
+        app.saveRow(night, table, row, vv, function (ok) { if (ok) rp.close() }) }
 
     ScrollView {
         Layout.fillWidth: true
@@ -50,7 +54,7 @@ Win {
                     Field {
                         visible: ["select", "check"].indexOf(fd.modelData.type) < 0; Layout.fillWidth: true
                         text: rp.vals[fd.modelData.k] === undefined ? "" : String(rp.vals[fd.modelData.k])
-                        placeholderText: fd.modelData.type === "date" ? "2026-12-17" : fd.modelData.type === "time" ? "23:00" : fd.modelData.type === "money" ? "0" : ""
+                        placeholderText: fd.modelData.type === "date" ? "17/12/2026" : fd.modelData.type === "time" ? "23:00" : fd.modelData.type === "money" ? "0" : ""
                         onTextEdited: rp.setVal(fd.modelData.k, text)
                         onAccepted: rp.save()
                     }

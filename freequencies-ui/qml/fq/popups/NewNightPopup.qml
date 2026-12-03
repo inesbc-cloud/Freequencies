@@ -62,7 +62,7 @@ Win {
 
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
-                ColumnLayout { Layout.fillWidth: true; spacing: 4; Label_ { text: Fq.t("DATE") } Field { id: dateIn; Layout.fillWidth: true; placeholderText: "2026-11-28" } }
+                ColumnLayout { Layout.fillWidth: true; spacing: 4; Label_ { text: Fq.t("DATE") } Field { id: dateIn; Layout.fillWidth: true; placeholderText: "28/11/2026" } }
                 ColumnLayout { spacing: 4; Label_ { text: Fq.t("STARTS") } Field { id: startIn; Layout.preferredWidth: 80; placeholderText: "22:00" } }
                 ColumnLayout { spacing: 4; Label_ { text: Fq.t("ENDS") } Field { id: endIn; Layout.preferredWidth: 80; placeholderText: "04:00" } }
             }

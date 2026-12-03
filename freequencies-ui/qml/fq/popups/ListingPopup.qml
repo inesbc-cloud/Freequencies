@@ -15,7 +15,7 @@ Win {
     width: Math.min(520, (parent ? parent.width : 520) - 40)
     function openFor(occ) { ev = occ; open() }
 
-    Badge { text: lp.src ? Fq.t("via ") + lp.src : Fq.t("public listing"); tone: Fq.pink }
+    Badge { text: lp.src ? Fq.t("via ") + lp.src : Fq.t("public listing"); tone: Fq.listing }
     DText { Layout.fillWidth: true; wrapMode: Text.Wrap; size: 34; text: lp.ev ? (lp.ev.title || "").toUpperCase() : "" }
     FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 14
         text: lp.ev ? Fq.fmtDateTime(new Date(lp.ev.startTime), "dddd d MMMM · hh:mm") + (lp.ev.endTime > lp.ev.startTime ? "–" + Fq.fmtTime(new Date(lp.ev.endTime), "hh:mm") : "") : "" }

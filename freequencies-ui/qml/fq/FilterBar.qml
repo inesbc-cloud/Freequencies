@@ -23,5 +23,4 @@ Flow {
     Repeater { model: fb.app.allTags.slice(0, 8)
         delegate: Chip { required property var modelData; height: 24; text: "#" + modelData; accent: Fq.signal; on: fb.f.tag === modelData; onClicked: fb.app.nightFilter = Filters.with_(fb.f, "tag", modelData) } }
     Chip { visible: fb.f.venue !== ""; height: 24; text: "@ " + fb.f.venue + "  ✕"; on: true; accent: Fq.acid; onClicked: fb.app.nightFilter = Filters.with_(fb.f, "venue", fb.f.venue) }
-    Link { visible: !Filters.isEmpty(fb.f); text: Fq.t("clear filters"); height: 24; verticalAlignment: Text.AlignVCenter; onClicked: fb.app.nightFilter = Filters.empty() }
 }

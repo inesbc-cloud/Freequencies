@@ -29,9 +29,23 @@ function parseTime(s) {
     if (h > 23 || mi > 59) return null
     return { h: h, m: mi }
 }
-// "2026-11-28" → {y, mo, d}, or null.
+// A typed date → "yyyy-mm-dd" (how dates are stored). Takes 2026-11-28, and the Portuguese way:
+// 28/11/2026, 28.11.2026, 28-11-2026, 28/11/26 and 28/11 (this year). Anything else comes back as typed.
+function isoDate(s, now) {
+    var t = String(s || "").trim(), m
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) return m[1] + "-" + pad2(+m[2]) + "-" + pad2(+m[3])
+    if ((m = /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2}|\d{4}))?$/.exec(t))) {
+        var y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : new Date(now || Date.now()).getFullYear()
+        return y + "-" + pad2(+m[2]) + "-" + pad2(+m[1])
+    }
+    return t
+}
+function pad2(n) { return (n < 10 ? "0" : "") + n }
+// "2026-11-28" → "28/11/2026" for showing in a field (anything else unchanged).
+function showDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] : String(s || "") }
+// A typed date → {y, mo, d}, or null.
 function parseDate(s) {
-    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s || "").trim())
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(isoDate(s))
     if (!m) return null
     var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null
@@ -42,7 +56,7 @@ function parseDate(s) {
 // Start and end in local time. A night that ends at or before it starts ends the next day (club nights).
 function timesOf(dateStr, startStr, endStr) {
     var d = parseDate(dateStr)
-    if (!d) return { error: "Pick a date like 2026-11-28." }
+    if (!d) return { error: "Pick a date like 28/11/2026." }
     var s = parseTime(startStr)
     if (!s) return { error: "Start time like 22:00." }
     var e = endStr && String(endStr).trim() ? parseTime(endStr) : null
