@@ -117,6 +117,18 @@ class Bridge(QObject):
                 path = os.environ.get("FQ_MOCK_ICS", "")
                 if not path or not os.path.exists(path): return {"ok": False, "error": "fetch failed"}
                 return {"ok": True, "id": a[0], "body": open(path, encoding="utf-8").read()}
+            if method == "fetchWeather":
+                # a made-up Open-Meteo answer: 16 days of hours from local midnight, a wet evening every third day
+                import math
+                start = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+                h = {"time": [], "temperature_2m": [], "precipitation_probability": [], "precipitation": [], "wind_speed_10m": [], "weather_code": []}
+                for i in range(16 * 24):
+                    t = start + dt.timedelta(hours=i); wet = (t.day % 3 == 0) and 17 <= t.hour <= 23
+                    h["time"].append(t.strftime("%Y-%m-%dT%H:%M")); h["temperature_2m"].append(round(12 + 5 * math.sin((t.hour - 9) / 24 * 2 * math.pi), 1))
+                    h["precipitation_probability"].append(70 if wet else 10); h["precipitation"].append(0.8 if wet else 0)
+                    h["wind_speed_10m"].append(42 if wet else 14); h["weather_code"].append(63 if wet else (2 if t.hour % 5 else 0))
+                off = int(-time.timezone if not time.daylight else -time.altzone)
+                return {"ok": True, "body": json.dumps({"utc_offset_seconds": off, "hourly": h})}
             return ""
         if module == "scala":
             if method == "coreVersion": return "0.12.7"

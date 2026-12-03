@@ -1,5 +1,6 @@
-// Network: what collectives share with each other in Lisboa — a venue directory, a gear library,
-// a crew pool and quick polls. One place, four tabs, one search box.
+// Network: what collectives share with each other in Lisboa — a community board (looking for,
+// offering, selling, buying, swaps), a venue directory, a gear library, a crew pool, and polls
+// (quick votes and "when can you?"). One place, five tabs, one search box.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,7 +15,9 @@ Item {
     id: nv
     objectName: "networkView"
     property var app
-    property string tab: "venues"            // venues | gear | crew | polls
+    property string tab: "board"             // board | venues | gear | crew | polls
+    property string postType: ""
+    property string postTopic: ""
     property string query: ""
     property string skill: ""
     readonly property var anchor: app.networkAnchor
@@ -24,6 +27,8 @@ Item {
     readonly property var gear: Network.search(Network.list(anchor, "gear"), query)
     readonly property var crew: Network.search(Network.list(anchor, "crew"), query).filter(function (c) { return !nv.skill || (c.d.skills || []).indexOf(nv.skill) >= 0 })
     readonly property var polls: anchor ? Network.pollsOf(anchor) : []
+    readonly property var avails: anchor ? Network.availsOf(anchor) : []
+    readonly property var board: anchor ? Network.search(Network.boardOf(anchor, postType, postTopic, today), query) : []
     readonly property var usedVenues: app.venuesInUse
     readonly property var missing: Network.missingVenues(usedVenues, Network.list(anchor, "venue"))
     property alias dlgNet: netPopup
@@ -40,11 +45,11 @@ Item {
                 Layout.fillWidth: true; spacing: 10
                 DText { text: Fq.t("NETWORK"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
-                Repeater { model: [{ k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "polls", l: "Polls" }]
+                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "polls", l: "Polls" }]
                     delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: nv.tab === modelData.k; onClicked: { nv.tab = modelData.k; nv.query = ""; search.text = "" } } }
             }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
-                text: Fq.t("Shared between every collective in the Lisboa calendar: venues you know, gear you can lend, people who can work a shift.") }
+                text: Fq.t("Shared between every collective in the Lisboa calendar: a board for finding bandmates, selling gear and swapping skills; venues you know, gear you can lend, people who can work a shift.") }
 
             // not set up
             Rectangle {
@@ -60,11 +65,60 @@ Item {
 
             RowLayout {
                 visible: !!nv.anchor; Layout.fillWidth: true; spacing: 8
-                Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
+                Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
                     visible: nv.tab !== "polls"; onTextChanged: nv.query = text }
                 Item { visible: nv.tab === "polls"; Layout.fillWidth: true }
-                FqButton { primary: true; text: nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
-                    onClicked: netPopup.openFor(nv.tab === "venues" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
+                FqButton { visible: nv.tab === "polls"; text: Fq.t("+ When can you?"); onClicked: netPopup.openFor("avail", null, null) }
+                FqButton { primary: true; text: nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
+                    onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
+            }
+
+            // ── board ──
+            Flow { visible: !!nv.anchor && nv.tab === "board"; Layout.fillWidth: true; spacing: 6
+                Chip { text: Fq.t("All posts"); on: nv.postType === ""; onClicked: nv.postType = "" }
+                Repeater { model: Network.POST_TYPES
+                    delegate: Chip { required property var modelData; text: Fq.t(modelData); on: nv.postType === modelData; onClicked: nv.postType = (nv.postType === modelData ? "" : modelData) } }
+                Item { width: 12; height: 1 }
+                Repeater { model: Network.POST_TOPICS
+                    delegate: Chip { required property var modelData; text: Fq.t(modelData); accent: Fq.acid; on: nv.postTopic === modelData; onClicked: nv.postTopic = (nv.postTopic === modelData ? "" : modelData) } } }
+            FText { visible: !!nv.anchor && nv.tab === "board" && nv.board.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
+                text: nv.query || nv.postType || nv.postTopic ? Fq.t("Nothing matches.") : Fq.t("Nothing on the board yet. Looking for a drummer, selling a synth, or offering a DJ set in exchange for decor? Post it.") }
+            Repeater {
+                model: nv.tab === "board" && nv.anchor ? nv.board : []
+                delegate: Rectangle {
+                    id: bp
+                    required property var modelData
+                    readonly property var d: modelData.d
+                    readonly property bool mine: modelData.author === nv.me
+                    readonly property var answers: Network.answersOf(nv.anchor, modelData.id)
+                    property bool showAll: false
+                    Layout.fillWidth: true; Layout.preferredHeight: bpc.implicitHeight + 22; color: Fq.mantle; border.width: Fq.bw; border.color: Fq.line
+                    opacity: modelData.done ? 0.6 : 1
+                    ColumnLayout { id: bpc; x: 14; y: 11; width: parent.width - 28; spacing: 4
+                        RowLayout { Layout.fillWidth: true; spacing: 8
+                            Badge { text: Fq.t(bp.d.type || ""); tone: bp.d.type === "Swap" ? Fq.pink : bp.d.type === "Selling" || bp.d.type === "Buying" ? Fq.signal : Fq.lime }
+                            Badge { visible: !!bp.d.topic; text: Fq.t(bp.d.topic || ""); tone: Fq.faint }
+                            FText { Layout.fillWidth: true; font.pixelSize: 15; font.bold: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: bp.d.title || "" }
+                            Badge { visible: bp.modelData.done; text: bp.d.status === "Done" ? Fq.t("done") : Fq.t("expired"); tone: Fq.faint }
+                            FText { visible: !!bp.d.price; font.pixelSize: 14; color: Fq.acid; textFormat: Text.PlainText; text: bp.d.price || "" }
+                            Link { visible: bp.mine && !bp.modelData.done; text: Fq.t("mark done"); tone: Fq.faint
+                                onClicked: { var dd = {}; for (var k in bp.d) dd[k] = bp.d[k]; dd.status = "Done"; nv.app.postNet("post", dd, bp.modelData.id, Fq.t("Saved")) } }
+                            Link { visible: bp.mine; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("post", bp.modelData, null) } }
+                        FText { visible: !!bp.d.text; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; textFormat: Text.PlainText; text: bp.d.text || "" }
+                        FText { visible: !!(bp.d.offer || bp.d.want); Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; color: Fq.pink; textFormat: Text.PlainText
+                            text: (bp.d.offer ? Fq.t("Gives: %1", [bp.d.offer]) : "") + (bp.d.offer && bp.d.want ? "  ⇄  " : "") + (bp.d.want ? Fq.t("Would like: %1", [bp.d.want]) : "") }
+                        FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
+                            text: [bp.d.contact || "", bp.d.until ? Fq.t("until %1", [bp.d.until]) : ""].filter(function (x) { return !!x }).join(" · ") }
+                        Repeater { model: bp.showAll ? bp.answers : bp.answers.slice(-3)
+                            delegate: RowLayout { required property var modelData; Layout.fillWidth: true; spacing: 8
+                                FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText; color: Fq.text
+                                    text: "↳ " + (modelData.author === bp.modelData.author ? Fq.t("(poster) ") : "") + modelData.d.text }
+                                Link { visible: modelData.author === nv.me; text: Fq.t("remove"); tone: Fq.faint; onClicked: nv.app.deleteNet(modelData.id) } } }
+                        RowLayout { spacing: 14
+                            Link { visible: bp.answers.length > 3 && !bp.showAll; text: Fq.t("all %1 replies", [bp.answers.length]); tone: Fq.faint; onClicked: bp.showAll = true }
+                            Link { visible: !bp.modelData.done; text: Fq.t("reply"); onClicked: netPopup.openFor("answer", null, null, { post: bp.modelData.id }) } }
+                    }
+                }
             }
 
             // ── venues ──
@@ -162,10 +216,12 @@ Item {
             }
 
             // ── polls ──
-            FText { visible: !!nv.anchor && nv.tab === "polls" && nv.polls.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
+            FText { visible: !!nv.anchor && nv.tab === "polls" && nv.polls.length === 0 && nv.avails.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
                 text: Fq.t("Ask the whole scene: a date for a joint event, a cause for a benefit, a new venue to try. Polls on a single event live in its panel.") }
             Repeater { model: nv.tab === "polls" && nv.anchor ? nv.polls : []
                 delegate: PollCard { required property var modelData; app: nv.app; host: nv.anchor; poll: modelData; onEdit: netPopup.openFor("poll", modelData, null) } }
+            Repeater { model: nv.tab === "polls" && nv.anchor ? nv.avails : []
+                delegate: AvailCard { required property var modelData; app: nv.app; host: nv.anchor; avail: modelData; onEdit: netPopup.openFor("avail", modelData, null) } }
         }
     }
     NetPopup { id: netPopup; app: nv.app }

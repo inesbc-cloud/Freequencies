@@ -1,19 +1,26 @@
 .pragma library
 // Network: what collectives share with each other, in the Lisboa community calendar (ADR 0011).
 // Like the Funding library, it lives on one anchor event there (field fq_network = "anchor"):
-//   "venue"   a venue in the directory          { name, area, capacity, access, tech, contact, deal, notes }
+//   "venue"   a venue in the directory          { name, area, capacity, access, tech, contact, deal, notes, outdoor, coords }
 //   "gear"    something a collective can lend   { item, qty, owner, contact, notes }
 //   "borrow"  a request to borrow gear          { gear, who, from, to, note }
 //   "reply"   the lender's answer (newest wins) { borrow, status: "ok" | "no" | "returned" }
 //   "crew"    a person in the crew pool         { name, skills: [..], contact, when, notes }   (they add themselves)
 //   "poll"    a quick poll                      { q, options: [..], closes }                   (also on any event)
 //   "vote"    one vote; the newest per person and poll counts { poll, choice }
+//   "post"    a community board post             { type, topic, title, text, offer, want, price, contact, until, status }
+//   "answer"  a reply under a post               { post, text }
+//   "avail"   an availability poll (also on any event)   { q, options: [..], closes }
+//   "avail-ans" one person's answer, newest per person   { avail, name, yes: [i..], maybe: [i..] }
 // Scala lets only an item's author change it, so each person edits what they added.
 // Pure, no Qt.
 .import "ext.js" as Ext
 
 var MARKER = "fq_network"
 var markerField = { key: MARKER, label: "Freequencies network", type: "text" }
+var POST_TYPES = ["Looking for", "Offering", "Selling", "Buying", "Swap"]
+var POST_TOPICS = ["Band / project", "Gear", "Skills", "Space", "Other"]
+var POST_STATUS = ["Open", "Done"]
 var SKILLS = ["Production", "Door", "Bar", "Sound", "Lights", "Security", "Stage", "Visuals", "Photo / video", "Runner", "First aid", "Driving", "Design"]
 
 function anchorOf(events, calId) {
@@ -32,18 +39,26 @@ function anchorEvent() {
 }
 
 // ── the forms (shared by the popup and validation) ──
-function f(k, l, type, opts) { var x = { k: k, l: l, type: type || "text" }; if (opts) x.opts = opts; return x }
+function f(k, l, type, opts, max) { var x = { k: k, l: l, type: type || "text" }; if (opts) x.opts = opts; if (max) x.max = max; return x }
 var SPECS = {
     venue: { t: "Venue", fields: [f("name", "Name", "text"), f("area", "Neighbourhood", "text"), f("capacity", "Capacity", "num"),
                                   f("access", "Accessibility", "long"), f("tech", "Sound, lights, backline", "long"), f("deal", "Usual deal", "text"),
-                                  f("contact", "Contact (shared with Lisboa members)", "text"), f("notes", "Notes", "long")], need: ["name"] },
+                                  f("contact", "Contact (shared with Lisboa members)", "text"), f("notes", "Notes", "long"),
+                                  f("outdoor", "Outdoors?", "pick", ["No", "Yes", "Partly"]), f("coords", "Coordinates for the weather (optional, e.g. 38.7139, -9.1334)", "text")], need: ["name"] },
     gear:  { t: "Gear", fields: [f("item", "What", "text"), f("qty", "How many", "num"), f("owner", "Lent by (collective)", "text"),
                                  f("contact", "Contact", "text"), f("notes", "Condition, pick-up, rules", "long")], need: ["item", "owner"] },
     crew:  { t: "Crew pool", fields: [f("name", "Your name", "text"), f("skills", "Skills", "multi", SKILLS), f("contact", "Contact", "text"),
                                       f("when", "When you're usually free", "text"), f("notes", "Notes (paid / volunteer, languages…)", "long")], need: ["name"] },
     borrow: { t: "Borrow", fields: [f("who", "Who's borrowing (collective)", "text"), f("from", "From (date)", "date"), f("to", "Until (date)", "date"),
                                     f("note", "Note for the lender", "long")], need: ["who", "from"] },
-    poll:  { t: "Poll", fields: [f("q", "Question", "text"), f("options", "Options, one per line", "lines"), f("closes", "Closes (date, optional)", "date")], need: ["q", "options"] }
+    poll:  { t: "Poll", fields: [f("q", "Question", "text"), f("options", "Options, one per line", "lines"), f("closes", "Closes (date, optional)", "date")], need: ["q", "options"] },
+    post:  { t: "Board post", fields: [f("type", "Kind of post", "pick", POST_TYPES), f("topic", "About", "pick", POST_TOPICS), f("title", "Title", "text"),
+                                       f("text", "Details", "long"), f("offer", "What you can give (skills, a set, gear, a hand…)", "text"),
+                                       f("want", "What you'd like in return (or nothing)", "text"), f("price", "Price (if selling)", "text"),
+                                       f("contact", "Contact", "text"), f("until", "Until (date, optional)", "date"), f("status", "Status", "pick", POST_STATUS)],
+             need: ["type", "title"] },
+    answer: { t: "Reply", fields: [f("text", "Your reply", "long")], need: ["text"] },
+    avail: { t: "When can you?", fields: [f("q", "What for", "text"), f("options", "Dates or slots, one per line", "lines", null, 21), f("closes", "Closes (date, optional)", "date")], need: ["q", "options"] }
 }
 function clean(kind, cells) {
     var spec = SPECS[kind]; if (!spec) return { error: "Unknown kind." }
@@ -56,10 +71,11 @@ function clean(kind, cells) {
             var n = Number(s); if (!isFinite(n) || n < 0) return { error: "%1 should be a number.", arg: c.l }
             d[c.k] = Math.round(n); continue
         }
+        if (c.type === "pick") { if (c.opts.indexOf(v) >= 0) d[c.k] = v; continue }
         if (c.type === "multi") { var arr = Array.isArray(v) ? v.filter(function (x) { return c.opts.indexOf(x) >= 0 }) : []; if (arr.length) d[c.k] = arr; continue }
         if (c.type === "lines") {
             var ls = (Array.isArray(v) ? v : String(v || "").split("\n")).map(function (x) { return Ext.str(x).trim().slice(0, 80) }).filter(function (x) { return !!x })
-            ls = ls.filter(function (x, i2) { return ls.indexOf(x) === i2 }).slice(0, 8)
+            ls = ls.filter(function (x, i2) { return ls.indexOf(x) === i2 }).slice(0, c.max || 8)
             if (ls.length) d[c.k] = ls; continue
         }
         var t = Ext.str(v === undefined || v === null ? "" : String(v)).trim().slice(0, c.type === "long" ? 800 : 160)
@@ -68,12 +84,15 @@ function clean(kind, cells) {
     }
     for (var j = 0; j < spec.need.length; j++) if (d[spec.need[j]] === undefined) return { error: "Fill in: %1", arg: spec.fields.filter(function (x) { return x.k === spec.need[j] })[0].l }
     if (kind === "poll" && d.options.length < 2) return { error: "A poll needs at least two options." }
+    if (kind === "post" && d.status === undefined) d.status = "Open"
+    if (kind === "venue" && d.coords !== undefined && !/^\s*-?\d{1,2}(\.\d+)?\s*[,;\s]\s*-?\d{1,3}(\.\d+)?\s*$/.test(d.coords)) return { error: "Coordinates look like 38.7139, -9.1334." }
     return { data: d }
 }
 
 // ── reading ──
 function list(anchor, kind) {
     var out = Ext.itemsOf(anchor, kind)
+    if (kind === "post") return out   // the board has its own order (boardOf)
     var key = kind === "venue" || kind === "crew" ? "name" : kind === "gear" ? "item" : "q"
     out.sort(function (a, b) { return Ext.str(a.d[key]).localeCompare(Ext.str(b.d[key])) })
     return out
@@ -125,4 +144,58 @@ function tally(ev, poll, me, now) {
     if (closes) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(closes); if (m) closed = new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59).getTime() < now }
     var max = Math.max.apply(null, counts.concat([0]))
     return { counts: counts, total: total, mine: mine, closed: closed, leaders: counts.map(function (c, i) { return c === max && max > 0 ? i : -1 }).filter(function (i) { return i >= 0 }) }
+}
+
+// ── community board: looking for / offering / selling / buying / swaps ──
+// Newest first (by when it was written), open posts before done ones; expired posts (past `until`)
+// count as done. Filter by type and topic ("" = any).
+function boardOf(anchor, type, topic, today) {
+    var xs = Ext.extOf(anchor, "post"), walls = {}
+    xs.forEach(function (x) { walls[x.id] = Ext.wallOf(x) })
+    return Ext.itemsOf(anchor, "post").filter(function (p) {
+        return Ext.str(p.d.title) && (!type || p.d.type === type) && (!topic || p.d.topic === topic)
+    }).map(function (p) {
+        var until = Ext.str(p.d.until), done = p.d.status === "Done" || (!!until && !!today && until < today)
+        return { id: p.id, author: p.author, d: p.d, done: done, wall: walls[p.id] || 0 }
+    }).sort(function (a, b) { return (a.done - b.done) || (b.wall - a.wall) || (a.id < b.id ? -1 : 1) })
+}
+// Replies under a post, oldest first.
+function answersOf(anchor, postId) {
+    return Ext.extOf(anchor, "answer").filter(function (x) { return Ext.dataOf(x).post === postId && Ext.str(Ext.dataOf(x).text) })
+        .sort(function (a, b) { return Ext.wallOf(a) - Ext.wallOf(b) })
+        .map(function (x) { return { id: Ext.str(x.id), author: Ext.str(x.author), d: Ext.dataOf(x) } })
+}
+
+// ── availability polls ("when can you?", like a group scheduler) ──
+function availsOf(ev) { return Ext.itemsOf(ev, "avail").filter(function (p) { return Ext.str(p.d.q) && Array.isArray(p.d.options) && p.d.options.length >= 1 }) }
+function idxList(v, n) { return Array.isArray(v) ? v.filter(function (i, k) { return typeof i === "number" && i >= 0 && i < n && Math.floor(i) === i && v.indexOf(i) === k }) : [] }
+// Each person's newest answer counts. Per option: who said yes, who said maybe; `best` are the
+// options with the most yes (then maybe); `mine` is my answer (or null).
+function availTally(ev, av, me, now) {
+    var n = av.d.options.length, ans = Ext.extOf(ev, "avail-ans"), latest = {}
+    for (var i = 0; i < ans.length; i++) {
+        var a = ans[i], d = Ext.dataOf(a); if (d.avail !== av.id) continue
+        var who = Ext.str(a.author); if (!latest[who] || Ext.wallOf(a) > Ext.wallOf(latest[who])) latest[who] = a
+    }
+    var rows = av.d.options.map(function (o) { return { label: o, yes: [], maybe: [] } }), people = [], mine = null
+    for (var w in latest) {
+        var dd = Ext.dataOf(latest[w]), name = Ext.str(dd.name).trim().slice(0, 40) || (w.slice(0, 6) || "someone")
+        var yes = idxList(dd.yes, n), maybe = idxList(dd.maybe, n).filter(function (x) { return yes.indexOf(x) < 0 })
+        yes.forEach(function (x) { rows[x].yes.push(name) }); maybe.forEach(function (x) { rows[x].maybe.push(name) })
+        people.push(name)
+        if (w === me) mine = { name: Ext.str(dd.name), yes: yes, maybe: maybe }
+    }
+    people.sort(); rows.forEach(function (r) { r.yes.sort(); r.maybe.sort() })
+    var score = rows.map(function (r) { return r.yes.length * 2 + r.maybe.length }), top = Math.max.apply(null, score.concat([0]))
+    var closes = Ext.str(av.d.closes), closed = false
+    if (closes) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(closes); if (m) closed = new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59).getTime() < now }
+    return { rows: rows, people: people, mine: mine, closed: closed, best: top > 0 ? score.map(function (s, i) { return s === top ? i : -1 }).filter(function (i) { return i >= 0 }) : [] }
+}
+// Cycle one option of my answer: no → yes → maybe → no. Returns the new { yes, maybe }.
+function availCycle(mine, i) {
+    var yes = mine ? mine.yes.slice() : [], maybe = mine ? mine.maybe.slice() : []
+    var y = yes.indexOf(i), m = maybe.indexOf(i)
+    if (y >= 0) { yes.splice(y, 1); maybe.push(i) } else if (m >= 0) maybe.splice(m, 1); else yes.push(i)
+    yes.sort(function (a, b) { return a - b }); maybe.sort(function (a, b) { return a - b })
+    return { yes: yes, maybe: maybe }
 }

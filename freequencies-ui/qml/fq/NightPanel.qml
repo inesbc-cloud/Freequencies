@@ -87,6 +87,12 @@ Rectangle {
                     delegate: FText { required property var modelData; Layout.fillWidth: true; Layout.topMargin: 6; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 12
                         text: Clashes.line(modelData, Fq.fmtDateTime(new Date(modelData.other.startTime), "d MMM hh:mm")) }
                 }
+                Repeater {   // same week / busy month: a heads-up, not a clash
+                    model: panel.occ ? panel.app.nightBusyOf(panel.occ) : []
+                    delegate: FText { required property var modelData; Layout.fillWidth: true; Layout.topMargin: 4; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
+                        text: "ℹ " + Clashes.busyLine(modelData, modelData.other ? Fq.fmtDateTime(new Date(modelData.other.startTime), "d MMM") : "") }
+                }
+                WeatherSection { app: panel.app; occ: panel.occ; night: panel.night }
                 QuickFields { app: panel.app; night: panel.night; canEdit: panel.canEdit }
                 DetailsSection { app: panel.app; night: panel.night; canEdit: panel.canEdit }
                 ResultsSection { app: panel.app; night: panel.night }

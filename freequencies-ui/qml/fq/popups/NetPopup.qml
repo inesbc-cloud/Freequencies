@@ -1,4 +1,5 @@
-// Add or change a Network entry (venue, gear, crew pool, borrow request) or a poll. The fields come
+// Add or change a Network entry (venue, gear, crew pool, borrow request, board post, reply) or a poll
+// or availability poll. The fields come
 // from Network.SPECS; a poll can belong to an event (target) or to the network.
 import QtQuick
 import QtQuick.Controls
@@ -25,7 +26,7 @@ Win {
     function openFor(k, it, tgt, ex, preset) {
         kind = k; item = it || null; target = tgt || null; extra = ex || {}
         var v = {}, d = it ? it.d : (preset || {})
-        Network.SPECS[k].fields.forEach(function (c) { var x = d[c.k]; v[c.k] = c.type === "date" ? Details.showDate(x === undefined ? "" : String(x)) : c.type === "lines" ? (Array.isArray(x) ? x.join("\n") : "") : c.type === "multi" ? (Array.isArray(x) ? x.slice() : []) : (x === undefined ? "" : String(x)) })
+        Network.SPECS[k].fields.forEach(function (c) { var x = d[c.k]; v[c.k] = c.type === "pick" ? (c.opts.indexOf(x) >= 0 ? x : c.opts[0]) : c.type === "date" ? Details.showDate(x === undefined ? "" : String(x)) : c.type === "lines" ? (Array.isArray(x) ? x.join("\n") : "") : c.type === "multi" ? (Array.isArray(x) ? x.slice() : []) : (x === undefined ? "" : String(x)) })
         vals = v; open()
     }
     function setVal(k, x) { var v = {}; for (var key in vals) v[key] = vals[key]; v[k] = x; vals = v }
@@ -54,14 +55,18 @@ Win {
                     id: fd
                     required property var modelData
                     Layout.fillWidth: true; spacing: 4
+                    visible: !(fd.modelData.k === "status" && !np.item)
                     Label_ { text: Fq.t(fd.modelData.l).toUpperCase() }
-                    Field { visible: ["multi", "lines", "long"].indexOf(fd.modelData.type) < 0; Layout.fillWidth: true
+                    Flow { visible: fd.modelData.type === "pick"; Layout.fillWidth: true; spacing: 6
+                        Repeater { model: fd.modelData.type === "pick" ? fd.modelData.opts : []
+                            delegate: Chip { required property var modelData; text: Fq.t(modelData); on: np.vals[fd.modelData.k] === modelData; onClicked: np.setVal(fd.modelData.k, modelData) } } }
+                    Field { visible: ["multi", "lines", "long", "pick"].indexOf(fd.modelData.type) < 0; Layout.fillWidth: true
                         text: np.vals[fd.modelData.k] || ""; placeholderText: fd.modelData.type === "date" ? "17/12/2026" : ""
                         onTextEdited: np.setVal(fd.modelData.k, text); onAccepted: np.save() }
                     TextArea {
                         visible: fd.modelData.type === "lines" || fd.modelData.type === "long"; Layout.fillWidth: true; Layout.preferredHeight: 70
                         text: np.vals[fd.modelData.k] || ""; wrapMode: TextEdit.Wrap; color: Fq.text; font.family: Fq.body; font.pixelSize: 13
-                        placeholderText: fd.modelData.type === "lines" ? Fq.t("Friday 5\nSaturday 6") : ""
+                        placeholderText: fd.modelData.type === "lines" ? (np.kind === "avail" ? Fq.t("Fri 12 Dec, evening\nSat 13 Dec, afternoon\nSun 14 Dec") : Fq.t("Friday 5\nSaturday 6")) : ""
                         background: Rectangle { color: Fq.mantle; border.width: 1; border.color: parent.activeFocus ? Fq.lime : Fq.line }
                         onTextChanged: if (activeFocus) np.setVal(fd.modelData.k, text)
                     }
