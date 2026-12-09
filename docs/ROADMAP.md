@@ -86,6 +86,7 @@ not yet on real Basecamp (issue #29); none counts as done until Android reads it
 | Design pass ([ADR 0012](adr/0012-design-pass.md)): four tabs (Home · Events · Promo · Community), one accent, quieter chips, HELP in the header, calendar filters folded, readable widths, plain words; Promo/Home/Production/date fixes | — | 🧪 |
 | Funding library: winning applications with documents, links to funders and open calls; its own "Funding library" calendar (marker field `fq_funding`, one anchor event), ext kinds `fund-app` / `fund-link` | — | 🧪 |
 | Community board in Network (looking for / offering / selling / buying / swaps, replies), "when can you?" availability polls (event and Network), same-week and busy-month notes for artists and crew, weather forecast on every night in the next 16 days via `freequencies_core` 0.2.0 / Open-Meteo, louder for outdoor nights ([ADR 0013](adr/0013-community-board-and-availability.md)); ext kinds `post` / `answer` / `avail` / `avail-ans` | — | 🧪 |
+| Basecamp 0.4 (0.4.1): both modules build with logos-module-builder 0.4.0 (Basecamp 0.4's protocol and Qt SDK); `freequencies_ui` 0.16.0 + `freequencies_core` 0.3.0; QML imports checked against Basecamp's new Qt-module allowlist; install through *Install local package*, since Basecamp now refuses hand-edited installs | — | 🧪 |
 | Android readers for the new kinds | #28 | ⬜ |
 | Test pass on real Basecamp | #29 | ⬜ |
 | Not planned yet: push notifications, embedded venue map, ticketing API | — | ⬜ |

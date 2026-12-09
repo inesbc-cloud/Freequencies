@@ -2,8 +2,9 @@
   description = "Freequencies: the coordination tool for Lisbon's independent culture, a fork of Scala's calendar view (pure QML over the scala core module)";
 
   inputs = {
-    # The same builder the scala core and Scala's view use (Basecamp 0.3).
-    logos-module-builder.url = "github:logos-co/logos-module-builder/0.3.1";
+    # Builder 0.4.0 matches Basecamp 0.4.x (same logos-protocol and Qt SDK as Basecamp 0.4.1).
+    # Scala, Kith, Loam and WhisperBox still build with 0.3.1; only their dependency contracts are read here.
+    logos-module-builder.url = "github:logos-co/logos-module-builder/0.4.0";
     # Nights are Scala events, read and written through the scala core (postExt/putEvent: 0.12.x).
     scala.url = "github:vpavlin/scala/ef7b1ffbb64ffe013717cbe2b4e65f22f4fa5ae6";
     # Scala's view (and so this fork) calls loam_core directly for identities and keycard enrolment.
