@@ -11,7 +11,7 @@ which an always-on hub keeps available. All names and fees are made up.
 Freequencies and approve it in Loam when asked. Optional: the **WhisperBox** app on a second phone,
 to answer a form live.
 
-**Laptop:** Basecamp 0.3. Add the package repository `https://freequencies.vpavlin.xyz/logos-repo.json`
+**Laptop:** Basecamp 0.4. Add the package repository `https://freequencies.vpavlin.xyz/logos-repo.json`
 and install **Freequencies**, **Scala** and **Kith** (their modules come along).
 
 **Join the demo calendar on both.** Phone: Freequencies → Calendars → *Join from an invite link*.

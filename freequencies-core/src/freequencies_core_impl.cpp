@@ -36,7 +36,7 @@ std::string curlCommand(const char* url) {
 FreequenciesCoreImpl::FreequenciesCoreImpl() = default;
 FreequenciesCoreImpl::~FreequenciesCoreImpl() = default;
 
-std::string FreequenciesCoreImpl::coreVersion() const { return "0.2.0"; }
+std::string FreequenciesCoreImpl::coreVersion() const { return "0.3.0"; }
 
 std::string FreequenciesCoreImpl::listFeeds() const {
     json out = json::array();
