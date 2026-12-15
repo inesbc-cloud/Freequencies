@@ -18,11 +18,12 @@ QtObject {
                    text: "#e9ece4", sub: "#a7ada2", faint: "#6b7267", lime: "#6ef600", acid: "#9dff5c", signal: "#4aa8ff", bracket: "#2f6bff",
                    warn: "#ffc531", red: "#ff5a4a", pink: "#ff6ad5", listing: "#ff6ad5",
                    swatch: ["#6ef600", "#4aa8ff", "#ff6ad5", "#ffc531", "#3fe0d0", "#b98cff", "#ff8a3d", "#7bf686"] },
-        // deep space, magenta and cyan, a limited 8-bit palette
-        pixel:   { ground: "#0b0b2e", mantle: "#121247", surface: "#1a1a63", surface2: "#24248a", line: "#3a3ac8", rule: "#5050e0", ink: "#0b0b2e",
-                   text: "#f4f4ff", sub: "#c2c2ff", faint: "#8c8cdc", lime: "#ff4fd8", acid: "#3ef0ff", signal: "#3ef0ff", bracket: "#8f6bff",
-                   warn: "#ffd93f", red: "#ff5c5c", pink: "#ff9bf0", listing: "#ff8a3d",
-                   swatch: ["#ff4fd8", "#3ef0ff", "#ffd93f", "#5cff7a", "#ff8a3d", "#8f6bff", "#ff5c5c", "#f4f4ff"] }
+        // 8-bit on paper: an off-white ground, deep-space navy ink, magenta and teal, a limited
+        // palette dark enough to read on a light page (it used to be purple-black space)
+        pixel:   { ground: "#f3f0e6", mantle: "#ebe7da", surface: "#e2ddcd", surface2: "#d6d0bc", line: "#d3cdd9", rule: "#8b86b3", ink: "#fbf8ef",
+                   text: "#1d1b4b", sub: "#46447a", faint: "#7f7da3", lime: "#d4168f", acid: "#007f95", signal: "#0a7fa8", bracket: "#5b3fd1",
+                   warn: "#b06f00", red: "#cc2b2b", pink: "#b81f8a", listing: "#d35a00",
+                   swatch: ["#d4168f", "#007f95", "#b58500", "#1f9a3c", "#d35a00", "#5b3fd1", "#cc2b2b", "#1d1b4b"] }
     })
     readonly property var p: pal[skin] || pal.classic
     readonly property color ground:   p.ground

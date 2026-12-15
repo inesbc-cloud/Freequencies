@@ -1794,7 +1794,7 @@ Item {
                         property bool isSel: root.sameDay(cellDate, root.selectedDay)
                         readonly property int cap: Math.max(1, Math.floor((height - 36) / 25))
                         z: isSel ? 1 : 0
-                        color: isSel ? root.cSurface : (cellMA.containsMouse ? root.cMantle : (inMonth ? "transparent" : Qt.rgba(1, 1, 1, 0.012)))
+                        color: isSel ? root.cSurface : (cellMA.containsMouse ? root.cMantle : (inMonth ? "transparent" : Qt.rgba(Fq.text.r, Fq.text.g, Fq.text.b, Fq.skin === "pixel" ? 0.03 : 0.012)))
                         border.width: 1
                         border.color: isSel ? root.cBlue : root.cLine
 

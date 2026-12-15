@@ -24,7 +24,8 @@ each row, a greenish tint on all text, and a solid red HELP block competing with
   buttons, frames). Lists are rows on hairlines, not stacked boxes; the month grid is one ruled
   grid (cells share their lines); night cards are a wash of their own colour with a 2 px edge.
 - **Palette (Classic):** near-black ground, bone-white text, neutral greys; lime stays the one
-  accent. 8-bit keeps its colours and uses Space Mono for body text.
+  accent. 8-bit is now on an off-white ground (navy ink, magenta and teal accents) and uses
+  Space Mono for body text.
 - HELP is an outlined red button (fills on hover): still the only red thing in the header, no
   longer louder than + Event. Dialogs: dark frame, lime top rule, mono title bar.
 
