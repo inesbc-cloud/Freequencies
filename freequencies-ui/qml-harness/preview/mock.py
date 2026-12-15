@@ -208,7 +208,23 @@ class Bridge(QObject):
                     p = os.path.join(HERE, "poster-02.png" if "poster" in ref else "poster-01.png")
                     return {"ok": True, "path": p}
                 return {"ok": True, "cid": "zNEW" + rid(), "name": ref[3:] or "file.pdf", "mime": "application/pdf", "size": 1000, "blobId": "b9"}
-            if method == "createInvite": return {"ok": True, "link": "scala://join?x"}
+            if method == "createInvite":   # a one-time ticket (Scala ADR 0022): pending until claimed or revoked
+                t = "0xt" + rid(); link = "scala://join?id=" + a[0] + "&key=k&name=x&inv=" + "a" * 64
+                for c in CALS:
+                    if c["id"] == a[0]: c.setdefault("invites", {})[t] = a[1]; c.setdefault("inviteLinks", {})[t] = link
+                return {"ok": True, "link": link, "ticket": t, "role": a[1]}
+            if method == "revokeInvite":
+                for c in CALS:
+                    if c["id"] == a[0]: c.get("invites", {}).pop(a[1], None); c.get("inviteLinks", {}).pop(a[1], None)
+                return True
+            if method == "addMemberByIdentity":
+                for c in CALS:
+                    if c["id"] == a[0]: c.setdefault("roles", {})[a[1]] = a[2]
+                return {"ok": True, "member": a[1]}
+            if method == "removeMember":
+                for c in CALS:
+                    if c["id"] == a[0]: c.get("roles", {}).pop(a[1], None)
+                return True
             return ""
         if module == "loam_core":
             if method == "listIdentities": return [{"id": "device", "kind": "device", "label": "This device", "address": ME}]

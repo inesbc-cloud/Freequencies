@@ -46,6 +46,7 @@ import "fq/lib/duplicate.js" as Dup
 import "fq/lib/filters.js" as Filters
 import "fq/lib/clashes.js" as Clashes
 import "fq/lib/weather.js" as Weather
+import "fq/lib/invites.js" as Invites
 import "templates.js" as Tpl
 
 Item {
@@ -221,6 +222,7 @@ Item {
     property var fundingCals: []        // calendars holding the funding library (fq/lib/funding.js)
     property var fundingEvents: []
     property var networkEvents: []      // the Network anchor event(s) in the Lisboa calendar
+    property var memberEvents: []       // the members anchor (invites + names, ADR 0016), hidden from views
     property date viewMonth: new Date()   // any date in the shown month
     property date selectedDay: new Date()
     property string filterCalId: ""      // "" = all calendars (single-focus filter)
@@ -328,6 +330,8 @@ Item {
                     // the Network anchor (in the Lisboa calendar) holds shared data; it isn't an event to show
                     root.networkEvents = evs.filter(function (e) { return e.fields && e.fields[Network.MARKER] === "anchor" })
                     evs = evs.filter(function (e) { return !(e.fields && e.fields[Network.MARKER] === "anchor") })
+                    root.memberEvents = evs.filter(function (e) { return Invites.isAnchor(e) })
+                    evs = evs.filter(function (e) { return !Invites.isAnchor(e) })
                     root.calendars = cals; root.calAddr = ca; root.scalaEvents = evs; root.events = evs.concat(root.listings)
                     root.refreshBusy = false
                     if (root.refreshAgain) { root.refreshAgain = false; root.refresh() }
@@ -815,6 +819,145 @@ Item {
             var res = root.j(r, {})
             if (res && res.ok && res.link) root.copyText(String(res.link)); else root.notify(Fq.t("Couldn't make a link") + (res && res.error ? ": " + res.error : "."), true)
         })
+    }
+    // ── joining by invite only (ADR 0016, fq/lib/invites.js, fq/popups/PeoplePopup.qml) ──
+    // One invite = a one-time Scala ticket in each collective calendar I manage, packed into one code;
+    // its record (who it's for, by whom, expiry) sits on the members anchor so every organiser sees it.
+    readonly property var membersAnchor: Invites.anchorOf(root.memberEvents, root.freqCals.map(function (c) { return c.id }))
+    readonly property var homeCal: Invites.homeCal(root.freqCals, root.membersAnchor, root.addrFor)
+    readonly property var collectiveCals: root.freqCals.concat(root.fundingCals)
+    readonly property var calsById: { var m = {}; root.collectiveCals.forEach(function (c) { m[c.id] = c }); return m }
+    readonly property bool canInvite: !!root.homeCal && Invites.canManage(root.homeCal, root.addrFor(root.homeCal))
+    readonly property string collectiveName: root.homeCal ? (root.homeCal.name || "") : ""
+    readonly property var people: Invites.peopleOf(root.homeCal, root.membersAnchor)
+    readonly property var inviteList: Invites.invitesOf(root.membersAnchor, root.calsById, root.nowTick)
+    readonly property var strangers: root.canInvite ? Invites.strangersOf(root.freqCals, root.scalaEvents, root.membersAnchor) : []
+    readonly property var openCollectiveCals: Invites.openCals(root.freqCals).filter(function (c) { return Invites.canManage(c, root.addrFor(c)) })
+    function myName() { var a = Invites.arrivalsOf(root.membersAnchor).byAuthor[root.addrFor(root.homeCal)]; return (a && a.name) || availStore.name || "" }
+    property bool collInviteBusy: false
+    // form = { forName, role: member|organiser, days, cals: [calId] }; cb(code, message) on success.
+    function createCollectiveInvite(form, cb) {
+        if (root.collInviteBusy) return
+        var forName = Invites.str(form.forName)
+        if (!forName) { root.notify(Fq.t("Say who the invite is for."), true); return }
+        var role = Invites.roleOf(form.role), cals = (form.cals || []).map(function (id) { return root.calsById[id] })
+            .filter(function (c) { return !!c && Invites.canManage(c, root.addrFor(c)) })
+        if (!root.homeCal || !cals.some(function (c) { return c.id === root.homeCal.id })) { root.notify(Fq.t("Only organisers can invite."), true); return }
+        root.collInviteBusy = true
+        var inv = { collective: root.collectiveName, forName: forName, by: root.myName(), role: role.k,
+                    exp: Invites.expiryOf(form.days, Date.now()), record: "invite:" + Ext.rnd() + Ext.rnd(), links: [] }
+        var tickets = [], left = cals.length, failed = []
+        function fail(msg) { root.collInviteBusy = false; root.notify(msg, true) }
+        function withAnchor(next) {
+            if (root.membersAnchor) { next(root.membersAnchor); return }
+            root.coreAsync("createEvent", [root.homeCal.id, JSON.stringify(Invites.anchorEvent(root.collectiveName))], function (r) {
+                var id = root.unq(r) || String(root.j(r, "") || "")
+                if (!id) { fail(Fq.t("Couldn't set up the members list in this calendar.")); return }
+                next({ id: id, calendarId: root.homeCal.id })
+            })
+        }
+        function done() {
+            if (!tickets.length) { fail(Fq.t("Couldn't create the invite: ") + failed.join(", ")); return }
+            withAnchor(function (anchor) {
+                var it = Ext.item("invite", anchor.id, Invites.recordData(inv, tickets), inv.record)
+                root.coreAsync("postExt", [anchor.calendarId, JSON.stringify(it)], function () {
+                    root.collInviteBusy = false
+                    inv.code = Invites.encode(inv)
+                    root.refresh()
+                    if (failed.length) root.notify(Fq.t("Invite made, without: ") + failed.join(", "), true)
+                    if (cb) cb(inv.code, Invites.message(inv, Fq.fmtDate(new Date(inv.exp), "d MMMM"), Fq.t))
+                })
+            })
+        }
+        cals.forEach(function (c) {
+            root.coreAsync("createInvite", [c.id, role.scala], function (r) {
+                var res = root.j(r, null)
+                if (res && res.ok && res.link && res.ticket) { tickets.push({ cal: c.id, ticket: String(res.ticket) }); inv.links.push({ cal: c.id, name: c.name || "", link: String(res.link) }) }
+                else failed.push(c.name || c.id)
+                if (--left === 0) done()
+            })
+        })
+    }
+    // The code again, for an invite this device made (Scala keeps the ticket keys it created).
+    function inviteCodeAgain(rec) {
+        var d = rec.d, links = []
+        ;(d.tickets || []).forEach(function (t) { var c = root.calsById[t.cal], l = c && c.inviteLinks ? c.inviteLinks[t.ticket] : ""; if (l) links.push({ cal: t.cal, name: c.name || "", link: l }) })
+        if (!links.length) return ""
+        var inv = { collective: root.collectiveName, forName: d.for, by: d.by, role: d.role, exp: d.exp, record: rec.id, links: links }
+        inv.code = Invites.encode(inv)
+        return Invites.message(inv, Fq.fmtDate(new Date(d.exp), "d MMMM"), Fq.t)
+    }
+    // Withdraw: every still-pending ticket, then the record (an organiser may delete anyone's item).
+    function withdrawInvite(rec) {
+        var ts = (rec.d.tickets || []).filter(function (t) { var c = root.calsById[t.cal]; return c && c.invites && c.invites[t.ticket] && Invites.canManage(c, root.addrFor(c)) })
+        var left = ts.length + 1
+        function step() { if (--left === 0) { root.refresh(); root.notify(Fq.t("Invite withdrawn.")) } }
+        ts.forEach(function (t) { root.coreAsync("revokeInvite", [t.cal, t.ticket], step) })
+        if (root.membersAnchor) root.coreAsync("deleteExt", [root.membersAnchor.calendarId, rec.id], step); else step()
+    }
+    // After each refresh: withdraw pending tickets of expired invites (any organiser's app does it).
+    property var withdrawn: ({})
+    function autoWithdraw() {
+        if (!root.membersAnchor) return
+        var todo = Invites.toWithdraw(root.membersAnchor, root.calsById, Date.now(), function (calId) { var c = root.calsById[calId]; return Invites.canManage(c, root.addrFor(c)) })
+        todo.forEach(function (t) {
+            var k = t.cal + "/" + t.ticket; if (root.withdrawn[k]) return
+            var w = {}; for (var x in root.withdrawn) w[x] = root.withdrawn[x]; w[k] = true; root.withdrawn = w
+            root.coreAsync("revokeInvite", [t.cal, t.ticket], function () {})
+        })
+    }
+    onMembersAnchorChanged: { Qt.callLater(root.autoWithdraw); Qt.callLater(root.sayHello) }
+    Timer { interval: 600000; repeat: true; running: root.ready; onTriggered: root.autoWithdraw() }
+    // Joining: one handleShareLink per calendar in the code; then, once the members anchor has
+    // synced, post my name so the collective sees who arrived.
+    Settings { id: helloStore; category: "freequencies-invites"; property string pending: "" }
+    function joinWithInvite(inv, name, appear, identity, cb) {
+        if (Invites.expired(inv, Date.now())) { root.notify(Fq.t("This invite has expired. Ask for a new one."), true); return }
+        if (root.joinBusy) return
+        root.joinBusy = true
+        var left = inv.links.length, ok = 0
+        var calIds = inv.links.map(function (l) { return l.cal })
+        if (name) availStore.name = name
+        helloStore.pending = JSON.stringify({ name: Invites.str(name, 60), invite: inv.record, cals: calIds })
+        inv.links.forEach(function (l) {
+            root.coreAsync("handleShareLink", [l.link, root.appearArg(appear, identity || root.defaultIdentityId)], function (r) {
+                if (root.j(r, false) === true) ok++
+                if (--left === 0) {
+                    root.joinBusy = false
+                    root.refresh()
+                    root.notify(ok ? Fq.t("Welcome to %1! Your role arrives once the invite has synced.", [inv.collective || Fq.t("the collective")])
+                                   : Fq.t("Couldn't join — the code may be damaged."), !ok)
+                    if (cb) cb(ok > 0)
+                }
+            })
+        })
+    }
+    function sayHello() {
+        var p = null; try { p = JSON.parse(helloStore.pending || "null") } catch (e) { p = null }
+        var a = root.membersAnchor
+        if (!p || !a || (p.cals || []).indexOf(a.calendarId) < 0) return
+        var cal = root.calById(a.calendarId), me = root.addrFor(cal)
+        helloStore.pending = ""
+        if (!me || Invites.saidHello(a, me)) return
+        root.coreAsync("postExt", [a.calendarId, JSON.stringify(Ext.item("joined", a.id, Invites.joinedData(p.name, p.invite), "joined:" + Ext.rnd()))], function () { root.refresh() })
+    }
+    // Let in someone who came with an old plain link (member), or remove someone (every collective calendar).
+    function letIn(addr, role) {
+        var c = root.homeCal; if (!c) return
+        root.coreAsync("addMemberByIdentity", [c.id, addr, Invites.roleOf(role).scala], function (r) {
+            var res = root.j(r, null)
+            root.refresh(); root.notify(res && res.ok ? Fq.t("Let in.") : Fq.t("Couldn't add: ") + ((res && res.error) || ""), !(res && res.ok))
+        })
+    }
+    function setPersonRole(addr, role) { root.letIn(addr, role) }
+    function removePerson(addr) {
+        var cs = root.collectiveCals.filter(function (c) { return (c.roles || {})[addr] && Invites.canManage(c, root.addrFor(c)) })
+        var left = cs.length; if (!left) return
+        cs.forEach(function (c) { root.coreAsync("removeMember", [c.id, addr], function () { if (--left === 0) { root.refresh(); root.notify(Fq.t("Removed from the collective.")) } }) })
+    }
+    // Invite-only needs Closed calendars: on Open ones anyone holding an old link can add nights.
+    function closeCalendar(c) {
+        root.coreAsync("updateCalendarMeta", [c.id, JSON.stringify({ open: false, collab: false })], function () { root.refresh(); root.notify(Fq.t("Now only members with a role can add nights.")) })
     }
     // ── quick new night: name, date, venue, times, line-up (+ optional details) ──
     // The form lives in fq/popups/NewNightPopup.qml; the full Scala editor stays one click away.
@@ -1400,7 +1543,11 @@ Item {
         anchors.top: soonBanner.bottom; anchors.left: parent.left; anchors.right: parent.right
     }
     HelpPopup { id: helpPopup; app: root }
+    PeoplePopup { id: peoplePopup; app: root }
     property alias dlgHelp: helpPopup
+    property alias dlgPeople: peoplePopup
+    property alias dlgJoin: joinPopup
+    property alias joinText: joinLink.text
 
     // Skin switcher, bottom right: Classic · 8-bit (remembered)
     Row {
@@ -1536,10 +1683,6 @@ Item {
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.openCalSettings(modelData) }
                             }
                             FText {
-                                text: Fq.t("share"); color: root.cBlue; font.pixelSize: 12; Layout.alignment: Qt.AlignVCenter
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openShare(modelData) }
-                            }
-                            FText {
                                 text: "✕"; color: root.cFaint; font.pixelSize: 14; Layout.alignment: Qt.AlignVCenter
                                 MouseArea {
                                     anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
@@ -1582,6 +1725,13 @@ Item {
                 }
 
                 Rectangle {
+                    visible: !!root.homeCal
+                    Layout.fillWidth: true; implicitHeight: 40; radius: 0
+                    color: peopleMA.containsMouse ? root.cSurface2 : root.cSurface
+                    FText { anchors.centerIn: parent; text: root.canInvite ? Fq.t("People · invite") : Fq.t("People"); color: root.cText; font.pixelSize: 14; font.weight: Theme.typography.weightMedium }
+                    MouseArea { id: peopleMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: peoplePopup.open() }
+                }
+                Rectangle {
                     Layout.fillWidth: true; implicitHeight: 40; radius: 0
                     color: newCalMA.containsMouse ? root.cSurface2 : root.cSurface
                     FText { anchors.centerIn: parent; text: Fq.t("+ New calendar"); color: root.cText; font.pixelSize: 14; font.weight: Theme.typography.weightMedium }
@@ -1591,7 +1741,7 @@ Item {
                     Layout.fillWidth: true; implicitHeight: 40; radius: 0
                     color: joinMA.containsMouse ? root.cSurface : "transparent"
                     border.width: 1; border.color: root.cSurface2
-                    FText { anchors.centerIn: parent; text: Fq.t("Join with a link"); color: root.cText; font.pixelSize: 14 }
+                    FText { anchors.centerIn: parent; text: Fq.t("Join with an invite"); color: root.cText; font.pixelSize: 14 }
                     MouseArea { id: joinMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinPopup.open() }
                 }
                 Rectangle {
@@ -3907,14 +4057,29 @@ Item {
         anchors.centerIn: Overlay.overlay
         width: 420; modal: true; padding: Theme.spacing.large
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
-        onOpened: { joinLink.text = ""; root.joinIdentity = ""; root.joinAppear = "ctx"; root.joinBusy = false; root.refreshHd() }
+        onOpened: { joinLink.text = ""; joinName.text = availStore.name; root.joinIdentity = ""; root.joinAppear = "ctx"; root.joinBusy = false; root.refreshHd() }
+        // A Freequencies invite code (ADR 0016) joins every calendar of the collective at once.
+        readonly property var code: Invites.isCode(joinLink.text) ? Invites.decode(joinLink.text) : null
+        readonly property bool codeExpired: !!code && code.ok && Invites.expired(code.invite, Date.now())
+        onCodeChanged: if (code && code.ok) root.joinAppear = "main"   // one identity across the collective's calendars
         ColumnLayout {
             anchors.fill: parent; spacing: Theme.spacing.small
-            DText { text: (Fq.t("Join a shared calendar")).toUpperCase(); color: root.cText; size: 30 }
-            FText { text: Fq.t("Paste the scala:// invite link"); color: root.cFaint; font.pixelSize: 12 }
-            Field { id: joinLink; Layout.fillWidth: true; placeholderText: "scala://join?..." }
+            DText { text: (Fq.t("Join with an invite")).toUpperCase(); color: root.cText; size: 30 }
+            FText { text: Fq.t("Paste the invite you were sent. Freequencies is invite-only: ask an organiser if you don't have one."); color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Field { id: joinLink; Layout.fillWidth: true; placeholderText: Fq.t("fqinv1.… (or a scala:// link)") }
             FText { textFormat: Text.PlainText
-                visible: joinLink.text.indexOf("&inv=") >= 0
+                visible: !!joinPopup.code
+                text: !joinPopup.code ? "" : !joinPopup.code.ok ? Fq.t(joinPopup.code.error)
+                    : joinPopup.codeExpired ? Fq.t("This invite expired on %1. Ask for a new one.", [Fq.fmtDate(new Date(joinPopup.code.invite.exp), "ddd d MMM")])
+                    : Fq.t("%1 invites you to %2 as %3. Joins: %4. Expires %5.", [joinPopup.code.invite.by || Fq.t("Someone"), joinPopup.code.invite.collective || Fq.t("their collective"),
+                        Fq.t(Invites.roleOf(joinPopup.code.invite.role).title).toLowerCase(), joinPopup.code.invite.links.map(function (l) { return l.name || "?" }).join(", "),
+                        Fq.fmtDate(new Date(joinPopup.code.invite.exp), "ddd d MMM")])
+                color: joinPopup.code && joinPopup.code.ok && !joinPopup.codeExpired ? root.cText : root.cRed
+                font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            FText { text: Fq.t("Your name, as the collective will see it"); color: root.cFaint; font.pixelSize: 12; visible: !!joinPopup.code && joinPopup.code.ok && !joinPopup.codeExpired }
+            Field { id: joinName; Layout.fillWidth: true; visible: !!joinPopup.code && joinPopup.code.ok && !joinPopup.codeExpired; placeholderText: Fq.t("Name or nickname") }
+            FText { textFormat: Text.PlainText
+                visible: !joinPopup.code && joinLink.text.indexOf("&inv=") >= 0
                 text: Fq.t("This is an invite: you'll get the offered role under the identity you appear as. Calendars you already joined keep their identity.")
                 color: root.cSub; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             AppearChooser {
@@ -3945,9 +4110,15 @@ Item {
                 Item { Layout.fillWidth: true }
                 FqButton { text: Fq.t("Cancel"); onClicked: joinPopup.close() }
                 FqButton {
-                    text: Fq.t("Join"); enabled: joinLink.text.trim().length > 0 && !root.joinBusy
+                    text: Fq.t("Join"); enabled: joinLink.text.trim().length > 0 && !root.joinBusy && (!joinPopup.code || (joinPopup.code.ok && !joinPopup.codeExpired))
                     onClicked: {
                         if (root.joinBusy) return
+                        if (joinPopup.code) {
+                            var inv = joinPopup.code.invite
+                            joinPopup.close()
+                            root.joinWithInvite(inv, joinName.text.trim(), root.joinAppear, root.joinIdentity)
+                            return
+                        }
                         root.joinBusy = true
                         var link = joinLink.text.trim(), isInvite = link.indexOf("&inv=") >= 0
                         joinPopup.close()
