@@ -96,27 +96,140 @@ function fileName(tpl, title, artist, size) {
     return [slug(title) || "night", tpl, tpl === "artist" ? slug(artist) : "", size].filter(function (x) { return !!x }).join("-") + ".png"
 }
 
-// The campaign: one social post per stage, dated from show day (artists spread over T-10…T-3).
-// Stages already in the planner (same text) are skipped. Returns post data for ext kind "post".
-function campaign(night, lineupNames, existing) {
+// ── Campaign planner (fq/views/CampaignView.qml) ──
+// The campaign: one post per stage, dated from show day (artists spread over T-10…T-3), on the
+// channels a DIY night actually uses: Instagram feed and stories, listings (RA / Luma / Lisboa),
+// the group chats (Telegram / WhatsApp broadcast), the newsletter, posters on the street.
+// Stages already in the planner (same text) are skipped. Returns post data for ext kind "post";
+// tpl names the asset template that goes with it ("" = no image needed). With now, a late start
+// squeezes the run-up into the days that are left instead of dating posts in the past.
+function campaign(night, lineupNames, existing, now) {
     var start = night && night.startTime
     if (typeof start !== "number") return []
     var title = Ext.str(night.title) || "the event", out = [], have = {}
     ;(existing || []).forEach(function (p) { have[Ext.str(p.d && p.d.text)] = true })
-    function add(t, text) {
-        var at = new Date(start - t * DAY); at.setHours(t <= 0 ? 12 : 18, 0, 0, 0)
-        if (!have[text]) out.push({ text: text, channel: "Instagram", when: at.getTime(), done: false })
+    var left = typeof now === "number" ? daysBefore(now, start) : 1e9
+    var k = left >= 30 ? 1 : Math.max(0, left - 0.5) / 30, seq = 0
+    function add(t, text, channel, tpl, hour) {
+        if (t > 0 && k < 1) t = Math.round(t * k)
+        // stage order breaks ties: posts squeezed onto one day keep the run-up's order
+        var at = new Date(start - t * DAY); at.setHours(hour !== undefined ? hour : (t <= 0 ? 12 : 18), 0, seq++ % 60, 0)
+        if (!have[text]) out.push({ text: text, channel: channel, tpl: tpl, when: at.getTime(), done: false })
     }
-    add(28, "Announce: " + title)
-    add(14, "Line-up reveal: " + title)
+    add(30, "List it: " + title, "Listings", "", 11)
+    add(28, "Announce: " + title, "Instagram", "announce")
+    add(21, "Posters up around town", "Posters", "announce", 15)
+    add(14, "Line-up reveal: " + title, "Instagram", "lineup")
+    add(14, "Newsletter: " + title, "Newsletter", "", 10)
     var names = (lineupNames || []).filter(function (x) { return !!x })
     for (var i = 0; i < names.length; i++) {
         var t = names.length === 1 ? 7 : Math.round(10 - i * 7 / (names.length - 1))
-        add(t, "Artist card: " + names[i])
+        add(t, "Artist card: " + names[i], "Instagram", "artist")
     }
-    add(7, "Tickets: " + title)
-    add(1, "Timetable story: " + title)
-    add(0, "Countdown story: tonight")
-    add(-1, "Thank you / recap: " + title)
+    add(7, "Tickets: " + title, "Instagram", "tickets")
+    add(7, "Group chats: " + title, "Telegram", "", 19)
+    add(1, "Timetable story: " + title, "IG story", "timetable")
+    add(0, "Countdown story: tonight", "IG story", "countdown")
+    add(0, "Reminder in the group chats", "Telegram", "", 17)
+    add(-1, "Thank you / recap: " + title, "Instagram", "thanks")
     return out
+}
+
+// Which asset template goes with a post: its own tpl, else guessed from the words.
+var TPL_WORDS = [["announce", /^announce|save the date|poster/i], ["lineup", /line-?up/i], ["artist", /^artist/i],
+                 ["timetable", /timetable|set times|hor[áa]rio/i], ["countdown", /countdown|tonight|hoje/i],
+                 ["tickets", /ticket|bilhete/i], ["thanks", /thank|recap|obrigad/i]]
+function tplOf(d) {
+    d = d || {}
+    if (d.tpl !== undefined) return TEMPLATES[d.tpl] ? d.tpl : ""
+    var t = Ext.str(d.text)
+    for (var i = 0; i < TPL_WORDS.length; i++) if (TPL_WORDS[i][1].test(t)) return TPL_WORDS[i][0]
+    return ""
+}
+// The artist a card is for ("Artist card: X" → "X").
+function artistOf(d) { var m = /^artist card:\s*(.+)$/i.exec(Ext.str(d && d.text)); return m ? m[1].trim() : "" }
+
+// Where a post sits in the run-up: phases of a campaign, by days before the show.
+var PHASES = [
+    { k: "early",    l: "Get it out there", from: 1e9, to: 15 },
+    { k: "build",    l: "Build the hype",   from: 14,  to: 6 },
+    { k: "week",     l: "Show week",        from: 5,   to: 1 },
+    { k: "day",      l: "Show day",         from: 0,   to: 0 },
+    { k: "after",    l: "After",            from: -1,  to: -1e9 },
+    { k: "undated",  l: "No date yet",      from: null, to: null }
+]
+function daysBefore(when, start) {
+    var a = new Date(when), b = new Date(start)
+    return Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / DAY)
+}
+function phaseOf(when, start) {
+    if (typeof when !== "number" || typeof start !== "number") return "undated"
+    var t = daysBefore(when, start)
+    for (var i = 0; i < PHASES.length - 1; i++) if (t <= PHASES[i].from && t >= PHASES[i].to) return PHASES[i].k
+    return "after"
+}
+// "T-14", "show day", "T+1"
+function tLabel(when, start) {
+    if (typeof when !== "number" || typeof start !== "number") return ""
+    var t = daysBefore(when, start)
+    return t === 0 ? "show day" : t > 0 ? "T-" + t : "T+" + (-t)
+}
+// Group posts [{id, d}] into phases, in order, empty phases left out.
+function byPhase(posts, start) {
+    var g = {}
+    ;(posts || []).forEach(function (p) { var k = phaseOf(Ext.num(p.d.when), start); (g[k] = g[k] || []).push(p) })
+    return PHASES.filter(function (ph) { return g[ph.k] }).map(function (ph) {
+        var xs = g[ph.k].slice().sort(function (a, b) { return (Ext.num(a.d.when) || 9e15) - (Ext.num(b.d.when) || 9e15) })
+        return { k: ph.k, l: ph.l, posts: xs }
+    })
+}
+// { total, done, late, next }: late = not posted and its time has passed; next = the first one still to do.
+function stats(posts, now) {
+    var out = { total: 0, done: 0, late: 0, next: null }
+    ;(posts || []).forEach(function (p) {
+        out.total++
+        var w = Ext.num(p.d.when)
+        if (p.d.done === true) { out.done++; return }
+        if (w !== null && w < now) out.late++
+        if (w !== null && w >= now && (!out.next || w < Ext.num(out.next.d.when))) out.next = p
+    })
+    return out
+}
+// A post's state: "done", "late", "soon" (in the next 24 h), "todo".
+function stateOf(p, now) {
+    var w = Ext.num(p && p.d && p.d.when)
+    if (p.d.done === true) return "done"
+    if (w !== null && w < now) return "late"
+    if (w !== null && w < now + DAY) return "soon"
+    return "todo"
+}
+
+// A caption to paste with the image, in the language of the image. Plain text, no hashtags spam:
+// the event, when, where, who, and one line of what to do next.
+var CAP = {
+    en: { announce: "Save the date.", lineup: "The line-up.", artist: "On the bill: %a.", timetable: "Set times for tomorrow.",
+          countdown: "Tonight.", tickets: { onsale: "Tickets are on sale.", last: "Last tickets.", soldout: "Sold out. Thank you.", free: "Free entry." },
+          thanks: "Thank you to everyone who came.", link: "Link in bio.", with_: "With", at: "at" },
+    pt: { announce: "Guarda a data.", lineup: "O cartaz.", artist: "No cartaz: %a.", timetable: "Os horários para amanhã.",
+          countdown: "É hoje.", tickets: { onsale: "Os bilhetes já estão à venda.", last: "Últimos bilhetes.", soldout: "Esgotado. Obrigada.", free: "Entrada livre." },
+          thanks: "Obrigada a toda a gente que veio.", link: "Link na bio.", with_: "Com", at: "em" }
+}
+function caption(tpl, f) {
+    f = f || {}
+    var c = CAP[f.lang] || CAP.en, title = Ext.str(f.title).trim(), venue = Ext.str(f.venue).trim()
+    var names = (f.lineup || []).map(function (b) { return Ext.str(b.name).trim() }).filter(function (x) { return !!x })
+    var when = typeof f.start === "number" ? whenLine(f.start, f.end, f.lang).replace(/\b([A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3,})\b/g, function (w) { return w.charAt(0) + w.slice(1).toLowerCase() }) : ""
+    var head = tpl === "artist" ? c.artist.replace("%a", Ext.str(f.artist).trim() || "…")
+             : tpl === "tickets" ? (c.tickets[f.ticket] || c.tickets.onsale) : (c[tpl] || c.announce)
+    var lines = [head, ""]
+    if (title) lines.push(title)
+    var whereWhen = [when, venue].filter(function (x) { return !!x }).join(" · ")
+    if (whereWhen) lines.push(whereWhen)
+    if (tpl === "timetable") {
+        ;(f.lineup || []).forEach(function (b) { if (Ext.str(b.name).trim()) lines.push((Ext.str(b.set).trim() ? Ext.str(b.set).trim() + "  " : "") + Ext.str(b.name).trim()) })
+    } else if (names.length && tpl !== "artist") lines.push(c.with_ + " " + names.join(", "))
+    if (tpl === "tickets" && Ext.str(f.price).trim()) lines.push(Ext.str(f.price).trim())
+    if (Ext.str(f.extra).trim()) lines.push(Ext.str(f.extra).trim())
+    if (tpl !== "thanks" && !(tpl === "tickets" && f.ticket === "soldout")) { lines.push(""); lines.push(c.link) }
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()
 }

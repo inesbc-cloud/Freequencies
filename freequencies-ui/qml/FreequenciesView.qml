@@ -482,9 +482,10 @@ Item {
 
     // ── Promo studio (fq/views/PromoView.qml): plan the campaign into the social planner ──
     property bool campaignBusy: false
-    function planCampaign(night, names) {
+    function openCampaign(night) { if (night) campaignView.pickedId = night.seriesId || night.id; root.section = "campaign" }
+    function planCampaign(night, names, show) {   // show: the date to count back from (a series' next one)
         if (!night || root.campaignBusy) return
-        var posts = Promo.campaign(night, names, Checklist.postsOf(night))
+        var posts = Promo.campaign({ title: night.title, startTime: show || night.startTime }, names, Checklist.postsOf(night), Date.now())
         if (!posts.length) { root.notify(Fq.t("The campaign is already in the planner.")); return }
         root.campaignBusy = true
         var left = posts.length
@@ -705,7 +706,8 @@ Item {
     property string section: "home"
     property bool showFilters: false          // the calendar's filter and colour rows, folded by default
     readonly property string group: section === "calendar" || section === "production" || section === "reports" ? "events"
-                                  : section === "network" || section === "resources" ? "community" : section
+                                  : section === "network" || section === "resources" ? "community"
+                                  : section === "campaign" ? "promo" : section
     function showCalendar(mode) { root.section = "calendar"; if (mode) root.calMode = mode }
     function openOccurrence(occ) {
         if (!occ) return
@@ -788,7 +790,7 @@ Item {
             })
         })
     }
-    function copyText(t) { fqClip.text = t; fqClip.selectAll(); fqClip.copy(); root.notify(Fq.t("Link copied")) }
+    function copyText(t, msg) { fqClip.text = t; fqClip.selectAll(); fqClip.copy(); root.notify(msg || Fq.t("Link copied")) }
     TextEdit { id: fqClip; visible: false }
     // ── public copies (#21, ADR 0008): after every refresh, bring each published night's copy up to
     // date (fq/lib/publiccopy.js, identical to Android's). Only owners/editors of the public calendar write.
@@ -1414,13 +1416,14 @@ Item {
         overdue: Checklist.overdueCount(root.freqNights, root.nowTick)
         // the app's sections (ADR 0012): four tabs; Events and Community have a second row
         subTabs: root.group === "events" ? [{ k: "calendar", l: Fq.t("Calendar") }, { k: "production", l: Fq.t("Production") }, { k: "reports", l: Fq.t("Reports") }]
-               : root.group === "community" ? [{ k: "network", l: Fq.t("Network") }, { k: "resources", l: Fq.t("Resources") }] : []
+               : root.group === "community" ? [{ k: "network", l: Fq.t("Network") }, { k: "resources", l: Fq.t("Resources") }]
+               : root.group === "promo" ? [{ k: "promo", l: Fq.t("Asset creator") }, { k: "campaign", l: Fq.t("Campaign planner") }] : []
         subCur: root.section
         onSubPicked: function (k) { if (k === "calendar") root.showCalendar(""); else if (k === "production") root.openProduction(null); else root.section = k }
         onOverdueClicked: root.section = "home"
         NavTab { objectName: "tabHome"; text: Fq.t("Home"); active: root.group === "home"; onClicked: root.section = "home" }
         NavTab { objectName: "tabEvents"; text: Fq.t("Events"); active: root.group === "events"; onClicked: if (root.group !== "events") root.showCalendar("") }
-        NavTab { objectName: "tabPromo"; text: Fq.t("Promo"); active: root.group === "promo"; onClicked: root.section = "promo" }
+        NavTab { objectName: "tabPromo"; text: Fq.t("Promo"); active: root.group === "promo"; onClicked: if (root.group !== "promo") root.section = "promo" }
         NavTab { objectName: "tabCommunity"; text: Fq.t("Community"); active: root.group === "community"; onClicked: if (root.group !== "community") root.section = "network" }
         Item { implicitWidth: 10 }
         Rectangle {   // alerts (ADR 0015): what changed for me; the count is what I haven't seen
@@ -1515,6 +1518,12 @@ Item {
         id: promoView
         visible: root.section === "promo"; app: root
         anchors.top: fqHeader.bottom; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+    }
+    CampaignView {
+        id: campaignView
+        visible: root.section === "campaign"; app: root
+        anchors.top: fqHeader.bottom; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        onMakeAsset: function (nid, tpl, who) { promoView.openFor(nid, tpl, who); root.section = "promo" }
     }
 
     SplitView {

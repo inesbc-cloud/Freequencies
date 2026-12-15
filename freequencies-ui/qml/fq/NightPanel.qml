@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import "lib/nights.js" as Nights
 import "lib/checklist.js" as Checklist
+import "lib/promo.js" as Promo
 import "lib/clashes.js" as Clashes
 import "sections"
 import "popups"
@@ -126,14 +127,16 @@ Rectangle {
                                 onClicked: panel.app.postItem(panel.night, { ns: "xyz.freequencies", kind: "gear", target: panel.night.id, data: { item: modelData, done: false } }, "") } }
                     }
                 }
-                ChecklistSection {
-                    app: panel.app; night: panel.night; canEdit: panel.canEdit
-                    kind: "post"; label: Fq.t("Social posts"); addLabel: Fq.t("+ post")
-                    items: Checklist.postsOf(panel.night)
-                    emptyText: Fq.t("Plan what goes out and when: announcement, line-up reveal, day-of stories, recap.")
-                    meta: function (it) { return [it.d.channel || "", it.d.when ? Fq.fmtDateTime(new Date(it.d.when), "ddd d MMM hh:mm") : "unscheduled"].join(" · ") }
-                    tone: function (it) { return Checklist.postDueSoon(it, Date.now()) ? Fq.warn : Fq.sub }
-                    onEditItem: function (k, it) { itemPopup.openFor(k, it) }
+                // promo lives in Promo → Campaign planner; here, just where it stands
+                ColumnLayout {
+                    id: promoSum
+                    readonly property var st: Promo.stats(Checklist.postsOf(panel.night), Date.now())
+                    Layout.fillWidth: true; spacing: 4
+                    Sec { label: Fq.t("Promo"); action: Fq.t("campaign →"); onAct: panel.app.openCampaign(panel.night) }
+                    FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: Fq.fsSmall; color: promoSum.st.late ? Fq.red : Fq.sub
+                        text: promoSum.st.total === 0 ? Fq.t("No campaign yet: the planner dates every post back from the show.")
+                            : Fq.t("%1 of %2 posts out", [promoSum.st.done, promoSum.st.total]) + (promoSum.st.late ? " · " + Fq.t("%1 late", [promoSum.st.late]) : "")
+                              + (promoSum.st.next ? " · " + Fq.t("next %1", [Fq.fmtDate(new Date(promoSum.st.next.d.when), "ddd d MMM")]) : "") }
                 }
                 PublicSection { app: panel.app; night: panel.night; canEdit: panel.canEdit; onMakePublic: publicPopup.open() }
                 FormsSection { app: panel.app; night: panel.night; canEdit: panel.canEdit; onAddForm: formPopup.open(); onOpenAnswers: function (f) { responsesPopup.openFor(f) } }

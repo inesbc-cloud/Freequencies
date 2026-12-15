@@ -57,7 +57,7 @@ Rectangle {
                     ScrollBar.vertical: ScrollBar {}
                     Column {
                     id: nlist
-                    width: parent.width; spacing: 4
+                    width: parent.width; spacing: 0
                     Repeater {
                     model: pv.nights
                     delegate: Rectangle {
@@ -67,20 +67,22 @@ Rectangle {
                         readonly property var pl: Production.planOf(modelData)
                         readonly property var pg: pl ? Production.progress(modelData, pl) : null
                         readonly property bool sel: pv.night && pv.night.id === modelData.id
-                        width: nlist.width; height: nrc.implicitHeight + 14
-                        color: sel ? Fq.surface2 : nrMA.containsMouse ? Fq.surface : "transparent"; border.width: 1; border.color: sel ? Fq.lime : Fq.line
+                        width: nlist.width; height: nrc.implicitHeight + 20
+                        color: sel || nrMA.containsMouse ? Fq.surface : "transparent"
+                        Rectangle { visible: nr.sel; width: 2; height: parent.height; color: Fq.lime }
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Fq.line }
                         MouseArea { id: nrMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pv.app.prodNightId = nr.modelData.id }
                         ColumnLayout {
                             id: nrc
-                            x: 10; y: 7; width: parent.width - 20; spacing: 2
+                            x: 12; y: 10; width: parent.width - 24; spacing: 3
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 8
                                 DText { text: Fq.fmtDate(new Date(nr.modelData.startTime), "dd.MM"); size: 22; color: nr.modelData.startTime < pv.now ? Fq.faint : Fq.text }
                                 FText { Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 13; textFormat: Text.PlainText; text: nr.modelData.title || Fq.t("(untitled)") }
                             }
-                            FText { Layout.fillWidth: true; elide: Text.ElideRight; color: Fq.sub; font.pixelSize: 11
+                            MText { Layout.fillWidth: true; elide: Text.ElideRight; color: Fq.faint
                                 text: nr.pl ? Fq.t(Production.FORMATS[nr.pl.format].label) + " · " + nr.pg.done + "/" + nr.pg.total + Fq.t(" done") : Fq.t("no plan yet") }
-                            Rectangle { visible: !!nr.pg && nr.pg.total > 0; Layout.fillWidth: true; Layout.preferredHeight: 3; color: Fq.line
+                            Rectangle { visible: !!nr.pg && nr.pg.total > 0; Layout.fillWidth: true; Layout.preferredHeight: 2; color: Fq.rule
                                 Rectangle { height: parent.height; width: nr.pg && nr.pg.total ? parent.width * nr.pg.done / nr.pg.total : 0; color: Fq.lime } }
                         }
                     }
