@@ -68,6 +68,12 @@
         <file>fq/views/VenuesView.qml</file>
         <file>fq/views/AnalyticsView.qml</file>
         <file>fonts/BebasNeue-Regular.ttf</file>
+        <file>fonts/SpaceGrotesk-Regular.ttf</file>
+        <file>fonts/SpaceGrotesk-Medium.ttf</file>
+        <file>fonts/SpaceGrotesk-Bold.ttf</file>
+        <file>fonts/SpaceMono-Regular.ttf</file>
+        <file>fonts/SpaceMono-Bold.ttf</file>
+        <file>fq/MText.qml</file>
         <file>fq/lib/details.js</file>
         <file>fq/lib/funding.js</file>
         <file>fq/sections/DetailsSection.qml</file>

@@ -1,3 +1,3 @@
-// A field label in a dialog.
+// A field label in a dialog: small mono caps.
 import QtQuick
-FText { color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2 }
+MText { caps: true; color: Fq.faint }

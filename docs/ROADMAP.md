@@ -65,7 +65,7 @@ not yet on real Basecamp (issue #29); none counts as done until Android reads it
 
 | Plan item | Issue | Desktop |
 |---|---|---|
-| Freequencies look (Bebas Neue + FT88 Serif, acid green, ruled grid) | #3 #4 | 🧪 |
+| Freequencies look (Bebas Neue + Space Grotesk + Space Mono, acid green, ruled grid; ADR 0014) | #3 #4 | 🧪 |
 | Month / week / day (Scala's), board, timeline | #6 #9 #23 | 🧪 |
 | Drag & drop (grid, week, board lanes) | #7 #9 | 🧪 |
 | Colour by status / type / venue / calendar; status badges | #6 #8 | 🧪 |

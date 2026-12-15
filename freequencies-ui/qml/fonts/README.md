@@ -1,8 +1,10 @@
 # Fonts
 
-- `BebasNeue-Regular.ttf` — Bebas Neue by Dharma Type, SIL Open Font License (`OFL-BebasNeue.txt`). Display type.
-- `FT88-Serif.otf` — **add this file.** FT88 Serif by Velvetyne Type Foundry (libre, SIL OFL), from
-  https://velvetyne.fr/fonts/ft88/ . Body and label type. Until it is here, the view falls back to the
-  system monospace, so nothing breaks.
+All SIL Open Font License, bundled and listed in `freequencies_ui.qrc`; loaded by `fq/Fq.qml` (ADR 0014).
 
-Both are loaded with `FontLoader` from `FreequenciesView.qml`, relative to the `qml/` folder.
+- `BebasNeue-Regular.ttf` — Bebas Neue by Dharma Type (`OFL-BebasNeue.txt`). Display: `Fq.display`, `DText`.
+- `SpaceGrotesk-{Regular,Medium,Bold}.ttf` — Space Grotesk by Florian Karsten (`OFL-SpaceGrotesk.txt`),
+  from github.com/floriankarsten/space-grotesk. Body: `Fq.body`, `FText`.
+- `SpaceMono-{Regular,Bold}.ttf` — Space Mono by Colophon (`OFL-SpaceMono.txt`), from github.com/google/fonts.
+  Labels, times, counts: `Fq.mono`, `MText`.
+- `PressStart2P-Regular.ttf` — optional, the 8-bit skin's display face; system fonts stand in without it.

@@ -13,7 +13,7 @@ Item {
     // classic: scanlines
     Repeater {
         model: Fq.skin === "classic" ? Math.ceil(deco.height / 4) : 0
-        delegate: Rectangle { required property int index; y: index * 4 + 3; width: deco.width; height: 1; color: Fq.lime; opacity: 0.05 * deco.strength }
+        delegate: Rectangle { required property int index; y: index * 4 + 3; width: deco.width; height: 1; color: Fq.text; opacity: 0.025 * deco.strength }
     }
 
     // ── 8-bit universe ──

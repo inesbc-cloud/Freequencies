@@ -8,7 +8,7 @@ Flow {
     property var app
     property bool legend: true            // the colour key (shown elsewhere when false)
     spacing: 6
-    FText { text: Fq.t("COLOUR BY"); color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2; height: 24; verticalAlignment: Text.AlignVCenter }
+    MText { caps: true; text: Fq.t("COLOUR BY"); color: Fq.faint; height: 24; verticalAlignment: Text.AlignVCenter }
     Repeater {
         model: Colour.modes
         delegate: Rectangle {

@@ -35,7 +35,7 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true; Layout.preferredHeight: 100; color: Fq.mantle; border.width: 1; border.color: Fq.line
                     Column { x: 14; y: 12; width: parent.width - 28; spacing: -2
-                        FText { text: Fq.t(modelData.l).toUpperCase(); color: Fq.lime; font.pixelSize: 12; font.letterSpacing: 1.2 }
+                        MText { caps: true; text: Fq.t(modelData.l); color: Fq.lime; }
                         DText { text: modelData.v; size: 38; width: parent.width; elide: Text.ElideRight }
                         FText { text: modelData.x; color: Fq.faint; font.pixelSize: 12; width: parent.width; elide: Text.ElideRight } }
                 }
@@ -47,7 +47,7 @@ Flickable {
                 id: chart
                 required property var modelData
                 Layout.fillWidth: true; spacing: 6
-                FText { text: ">_ " + chart.modelData.l.toUpperCase(); color: Fq.lime; font.pixelSize: 12; font.letterSpacing: 1.2; Layout.topMargin: 6 }
+                MText { text: ">_ " + chart.modelData.l; caps: true; color: Fq.sub; Layout.topMargin: 6 }
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 160; color: "transparent"; border.width: 1; border.color: Fq.line
                     Row {
@@ -82,7 +82,7 @@ Flickable {
                     required property var modelData
                     readonly property string pre: modelData.pre
                     Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; spacing: 4
-                    FText { text: ">_ " + top.modelData.l.toUpperCase(); color: Fq.lime; font.pixelSize: 12; font.letterSpacing: 1.2 }
+                    MText { text: ">_ " + top.modelData.l; caps: true; color: Fq.sub }
                     FText { visible: top.modelData.xs.length === 0; text: "—"; color: Fq.faint; font.pixelSize: 12 }
                     Repeater { model: top.modelData.xs
                         delegate: RowLayout { required property var modelData; Layout.fillWidth: true

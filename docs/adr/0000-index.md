@@ -15,3 +15,4 @@
 | [0011](0011-phase-3.md) | Phase 3: working together, papers in order, readable numbers, skins | proposed |
 | [0012](0012-design-pass.md) | Design pass: four tabs, one accent, quieter controls | proposed |
 | [0013](0013-community-board-and-availability.md) | Community board, "when can you?" polls, same-week notes, weather | proposed |
+| [0014](0014-type-and-lines.md) | Type and lines: three bundled faces, two line weights, one spacing scale | proposed |

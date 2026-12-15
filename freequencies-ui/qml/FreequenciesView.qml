@@ -1379,8 +1379,9 @@ Item {
         FqButton { text: Fq.t("+ Event"); primary: true; onClicked: root.openQuickNight() }
         Rectangle {   // HELP: emergency numbers, tonight's on-call contact and lawyer, your rights
             objectName: "helpButton"
-            implicitWidth: helpT.implicitWidth + 22; implicitHeight: 32; color: helpMA.containsMouse ? Qt.darker(Fq.red, 1.2) : Fq.red
-            FText { id: helpT; anchors.centerIn: parent; text: Fq.t("HELP"); color: "#ffffff"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.5 }
+            implicitWidth: helpT.implicitWidth + 26; implicitHeight: 34; color: helpMA.containsMouse ? Fq.red : "transparent"
+            border.width: Fq.bw; border.color: Fq.red
+            MText { id: helpT; anchors.centerIn: parent; text: Fq.t("HELP"); caps: true; color: helpMA.containsMouse ? Fq.ink : Fq.red; font.bold: true; font.pixelSize: 11 }
             MouseArea { id: helpMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: helpPopup.open() }
         }
         Item { implicitWidth: 6 }
@@ -1388,10 +1389,10 @@ Item {
             spacing: 6
             Repeater {
                 model: ["en", "pt"]
-                delegate: FText {
+                delegate: MText {
                     required property var modelData
                     objectName: "lang_" + modelData
-                    text: modelData.toUpperCase(); font.pixelSize: 13; font.bold: Fq.lang === modelData
+                    text: modelData.toUpperCase(); font.pixelSize: 11; font.bold: Fq.lang === modelData
                     color: Fq.lang === modelData ? Fq.lime : Fq.faint; font.underline: lm.containsMouse
                     MouseArea { id: lm; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Fq.setLang(modelData) }
                 }
@@ -1411,8 +1412,8 @@ Item {
         HoverHandler { id: skinHover }
         Repeater {
             model: [{ k: "classic", l: "Classic" }, { k: "pixel", l: "8-bit" }]
-            delegate: FText { required property var modelData; objectName: "skin_" + modelData.k
-                text: Fq.t(modelData.l); font.pixelSize: 11; font.bold: Fq.skin === modelData.k
+            delegate: MText { required property var modelData; objectName: "skin_" + modelData.k
+                text: Fq.t(modelData.l); font.pixelSize: 10; font.bold: Fq.skin === modelData.k
                 color: Fq.skin === modelData.k ? Fq.lime : (skm.containsMouse ? Fq.text : Fq.faint)
                 MouseArea { id: skm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Fq.setSkin(modelData.k) } }
         }
@@ -1582,23 +1583,23 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.fillWidth: true; implicitHeight: 40; radius: 0
-                    color: newCalMA.containsMouse ? root.cSurface2 : root.cSurface
-                    FText { anchors.centerIn: parent; text: Fq.t("+ New calendar"); color: root.cText; font.pixelSize: 14; font.weight: Theme.typography.weightMedium }
+                    Layout.fillWidth: true; implicitHeight: 34; radius: 0; Layout.topMargin: Fq.s2
+                    color: newCalMA.containsMouse ? root.cSurface2 : root.cSurface; border.width: 1; border.color: Fq.rule
+                    MText { anchors.centerIn: parent; text: Fq.t("+ New calendar"); caps: true; color: root.cText }
                     MouseArea { id: newCalMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: newCalPopup.open() }
                 }
                 Rectangle {
-                    Layout.fillWidth: true; implicitHeight: 40; radius: 0
+                    Layout.fillWidth: true; implicitHeight: 34; radius: 0
                     color: joinMA.containsMouse ? root.cSurface : "transparent"
-                    border.width: 1; border.color: root.cSurface2
-                    FText { anchors.centerIn: parent; text: Fq.t("Join with a link"); color: root.cText; font.pixelSize: 14 }
+                    border.width: 1; border.color: Fq.rule
+                    MText { anchors.centerIn: parent; text: Fq.t("Join with a link"); caps: true; color: root.cSub }
                     MouseArea { id: joinMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinPopup.open() }
                 }
                 Rectangle {
-                    Layout.fillWidth: true; implicitHeight: 40; radius: 0
+                    Layout.fillWidth: true; implicitHeight: 34; radius: 0
                     color: idsMA.containsMouse ? root.cSurface : "transparent"
-                    border.width: 1; border.color: root.cSurface2
-                    FText { anchors.centerIn: parent; text: Fq.t("👤 Who you are"); color: root.cText; font.pixelSize: 14 }
+                    border.width: 1; border.color: Fq.rule
+                    MText { anchors.centerIn: parent; text: Fq.t("Who you are"); caps: true; color: root.cSub }
                     MouseArea { id: idsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.refreshIdentities(); identitiesPopup.open() } }
                 }
             }
@@ -1618,16 +1619,16 @@ Item {
                 Layout.margins: Theme.spacing.medium
                 spacing: Theme.spacing.small
                 Rectangle {
-                    implicitWidth: 34; implicitHeight: 34; radius: 0
-                    color: navPrev.containsMouse ? root.cSurface2 : root.cSurface
-                    FText { anchors.centerIn: parent; text: "‹"; color: root.cText; font.pixelSize: 18 }
+                    implicitWidth: 32; implicitHeight: 32; radius: 0
+                    color: navPrev.containsMouse ? root.cSurface : "transparent"; border.width: 1; border.color: Fq.rule
+                    MText { anchors.centerIn: parent; text: "←"; color: root.cText; font.pixelSize: 14 }
                     MouseArea { id: navPrev; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: root.goPrev() }
                 }
                 Rectangle {
-                    implicitWidth: 34; implicitHeight: 34; radius: 0
-                    color: navNext.containsMouse ? root.cSurface2 : root.cSurface
-                    FText { anchors.centerIn: parent; text: "›"; color: root.cText; font.pixelSize: 18 }
+                    implicitWidth: 32; implicitHeight: 32; radius: 0
+                    color: navNext.containsMouse ? root.cSurface : "transparent"; border.width: 1; border.color: Fq.rule
+                    MText { anchors.centerIn: parent; text: "→"; color: root.cText; font.pixelSize: 14 }
                     MouseArea { id: navNext; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: root.goNext() }
                 }
@@ -1642,8 +1643,8 @@ Item {
                 }
                 // Month / Week segmented toggle
                 Rectangle {
-                    implicitWidth: modeRow.implicitWidth + 6; implicitHeight: 30; radius: 0
-                    color: root.cSurface; Layout.leftMargin: 6
+                    implicitWidth: modeRow.implicitWidth + 6; implicitHeight: 32; radius: 0
+                    color: "transparent"; border.width: 1; border.color: Fq.rule; Layout.leftMargin: 10
                     Row {
                         id: modeRow; anchors.centerIn: parent; spacing: 2
                         Repeater {
@@ -1651,19 +1652,19 @@ Item {
                             Rectangle {
                                 width: segT.implicitWidth + 18; height: 26; radius: 0
                                 color: root.calMode === modelData.m ? root.cBlue : "transparent"
-                                FText { id: segT; anchors.centerIn: parent; text: Fq.t(modelData.t)
-                                    color: root.calMode === modelData.m ? root.cCrust : root.cSub; font.pixelSize: 12 }
+                                MText { id: segT; anchors.centerIn: parent; text: Fq.t(modelData.t); caps: true
+                                    color: root.calMode === modelData.m ? root.cCrust : root.cSub; font.bold: root.calMode === modelData.m }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.calMode = modelData.m }
                             }
                         }
                     }
                 }
                 Rectangle {
-                    implicitWidth: todayT.implicitWidth + 26; implicitHeight: 30; radius: 0
+                    implicitWidth: todayT.implicitWidth + 26; implicitHeight: 32; radius: 0
                     color: todayMA.containsMouse ? root.cSurface : "transparent"
-                    border.width: 1; border.color: root.cSurface2
+                    border.width: 1; border.color: Fq.rule
                     Layout.leftMargin: 4
-                    FText { id: todayT; anchors.centerIn: parent; text: Fq.t("Today"); color: root.cSub; font.pixelSize: 13 }
+                    MText { id: todayT; anchors.centerIn: parent; text: Fq.t("Today"); caps: true; color: root.cSub }
                     MouseArea { id: todayMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { var n = new Date(); root.viewMonth = n; root.selectedDay = n } }
                 }
@@ -1680,8 +1681,8 @@ Item {
                         readonly property int n: Filters.count(root.nightFilter)
                         implicitWidth: filT.implicitWidth + 22; implicitHeight: 26
                         color: root.showFilters || n ? Fq.surface2 : (filMA.containsMouse ? root.cSurface : "transparent")
-                        border.width: 1; border.color: n ? Fq.lime : root.cSurface2
-                        FText { id: filT; anchors.centerIn: parent; font.pixelSize: 13; color: parent.n ? Fq.text : root.cSub
+                        border.width: 1; border.color: n ? Fq.lime : Fq.rule
+                        MText { id: filT; anchors.centerIn: parent; caps: true; color: parent.n ? Fq.text : root.cSub
                             text: (parent.n ? Fq.t("Filters (%1)", [parent.n]) : Fq.t("Filters")) + (root.showFilters ? "  ▴" : "  ▾") }
                         MouseArea { id: filMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.showFilters = !root.showFilters }
                     }
@@ -1690,8 +1691,8 @@ Item {
                     Repeater {
                         model: root.legend
                         delegate: Row { required property var modelData; spacing: 5
-                            Rectangle { width: 10; height: 10; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
-                            FText { text: Fq.t(modelData.label); color: Fq.sub; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6 } }
+                            Rectangle { width: 6; height: 6; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                            MText { text: Fq.t(modelData.label); caps: true; color: Fq.faint; anchors.verticalCenter: parent.verticalCenter; rightPadding: 8 } }
                     }
             }
             ColourBar { visible: root.showFilters; legend: false; app: root; Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium }
@@ -1699,10 +1700,10 @@ Item {
 
             RowLayout {
                 visible: root.calMode === "month"
-                Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium; spacing: 2
+                Layout.fillWidth: true; Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium; Layout.topMargin: 10; spacing: -1
                 Repeater {
                     model: root.weekDays
-                    FText { text: modelData; color: root.cSub; font.pixelSize: 12; font.weight: Theme.typography.weightMedium; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
+                    MText { text: modelData; caps: true; color: root.cFaint; leftPadding: 8; Layout.fillWidth: true; Layout.preferredWidth: 1 }
                 }
             }
 
@@ -1712,7 +1713,7 @@ Item {
                 Layout.fillWidth: true; Layout.fillHeight: true   // month fills the pane now
                 Layout.leftMargin: Theme.spacing.medium; Layout.rightMargin: Theme.spacing.medium
                 Layout.topMargin: 4; Layout.bottomMargin: Theme.spacing.medium
-                columns: 7; rowSpacing: 2; columnSpacing: 2
+                columns: 7; rowSpacing: -1; columnSpacing: -1   // one ruled grid: neighbours share their lines
 
                 Repeater {
                     model: 42
@@ -1729,7 +1730,8 @@ Item {
                         property bool isToday: root.sameDay(cellDate, new Date())
                         property bool isSel: root.sameDay(cellDate, root.selectedDay)
                         readonly property int cap: Math.max(1, Math.floor((height - 36) / 25))
-                        color: isSel ? root.cSurface : (cellMA.containsMouse ? root.cMantle : "transparent")
+                        z: isSel ? 1 : 0
+                        color: isSel ? root.cSurface : (cellMA.containsMouse ? root.cMantle : (inMonth ? "transparent" : Qt.rgba(1, 1, 1, 0.012)))
                         border.width: 1
                         border.color: isSel ? root.cBlue : root.cLine
 
@@ -1740,12 +1742,12 @@ Item {
                             Rectangle {
                                 width: 22; height: 22; radius: 0
                                 color: cell.isToday ? root.cLime : "transparent"
-                                FText {
+                                MText {
                                     anchors.centerIn: parent
                                     text: cell.cellDate.getDate()
                                     color: cell.isToday ? root.cCrust : (cell.inMonth ? root.cText : root.cFaint)
-                                    font.pixelSize: 13
-                                    font.weight: cell.isToday ? Theme.typography.weightMedium : Font.Normal
+                                    font.pixelSize: 12
+                                    font.bold: cell.isToday
                                 }
                             }
                             // Freequencies (#6): the nights themselves, not dots; "+N more" opens the week.
@@ -1765,7 +1767,7 @@ Item {
                             visible: !!wd; z: 2
                             anchors.top: parent.top; anchors.right: parent.right; anchors.topMargin: 9; anchors.rightMargin: 7
                             text: wd ? wd.icon + (wd.tMax !== null ? " " + wd.tMax + "°" : "") : ""
-                            color: wd && wd.wet ? Fq.warn : root.cFaint; font.pixelSize: 12
+                            color: wd && wd.wet ? Fq.warn : root.cFaint; font.pixelSize: 11
                             ToolTip.visible: wtMA.containsMouse; ToolTip.delay: 400
                             ToolTip.text: wd ? Fq.t(wd.label) + (wd.tMin !== null ? " · " + wd.tMin + "–" + wd.tMax + "°C" : "") + (wd.pop !== null ? " · " + Fq.t("rain %1%", [wd.pop]) : "") + " · Lisboa" : ""
                             MouseArea { id: wtMA; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
@@ -1933,14 +1935,14 @@ Item {
                 // the list below shows results (with each event's date) instead of the selected day.
                 Rectangle {
                     Layout.fillWidth: true; implicitHeight: 34; radius: 0
-                    color: root.cBase; border.width: 1; border.color: searchField.activeFocus ? root.cBlue : root.cSurface2
+                    color: root.cBase; border.width: 1; border.color: searchField.activeFocus ? root.cBlue : Fq.rule
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 6; spacing: 6
-                        FText { text: "🔍"; font.pixelSize: 12; color: root.cSub }
+                        MText { text: ">_"; color: Fq.lime }
                         TextField {
                             id: searchField
                             Layout.fillWidth: true; placeholderText: Fq.t("Search events…")
-                            color: root.cText; font.pixelSize: 13; background: Item {}
+                            color: root.cText; font.pixelSize: 13; font.family: Fq.body; placeholderTextColor: Fq.faint; background: Item {}
                             onTextChanged: root.searchQuery = text
                         }
                         FText {
@@ -1966,15 +1968,15 @@ Item {
                         }
                     }
                 }
-                FText {
-                    text: root.searching ? (root.searchResults.length + Fq.t(" result") + (root.searchResults.length === 1 ? "" : "s")) : Fq.fmtDate(root.selectedDay, "dddd")
-                    color: root.cText; font.pixelSize: 18; font.weight: Theme.typography.weightMedium
+                MText {
+                    text: root.searching ? (Fq.t("for “") + root.searchQuery.trim() + "”") : Fq.fmtDate(root.selectedDay, "dddd")
+                    caps: !root.searching; color: root.cFaint; elide: Text.ElideRight; Layout.fillWidth: true; Layout.topMargin: Fq.s2
                 }
-                FText {
-                    text: root.searching ? (Fq.t("for “") + root.searchQuery.trim() + "”") : Fq.fmtDate(root.selectedDay, "MMMM d, yyyy")
-                    color: root.cSub; font.pixelSize: 13; elide: Text.ElideRight; Layout.fillWidth: true
+                DText {
+                    text: (root.searching ? (root.searchResults.length + Fq.t(" result") + (root.searchResults.length === 1 ? "" : "s")) : Fq.fmtDate(root.selectedDay, "d MMMM yyyy")).toUpperCase()
+                    color: root.cText; size: 30; Layout.topMargin: -4
                 }
-                Rectangle { Layout.fillWidth: true; height: 1; color: root.cSurface2 }
+                Rectangle { Layout.fillWidth: true; height: 1; color: Fq.line }
 
                 Item {
                     Layout.fillWidth: true; Layout.fillHeight: true

@@ -14,17 +14,19 @@ Rectangle {
     readonly property bool isSel: !!occ && !!app.selectedNight && app.selectedNight.seriesId === occ.seriesId && app.selectedNight.occ === occ.occ
     signal opened()
 
-    height: compact ? 22 : Math.max(44, col.implicitHeight + 10)
-    color: isSel ? Fq.surface2 : (ma.containsMouse ? Fq.surface : Fq.mantle)
-    border.width: 1; border.color: isSel ? Fq.lime : Fq.line
-    Rectangle { width: 4; height: parent.height; color: nc.occ ? nc.app.evColor(nc.occ) : "transparent" }
+    readonly property color tone: occ ? app.evColor(occ) : Fq.line
+    height: compact ? 22 : Math.max(44, col.implicitHeight + 12)
+    // a wash of the night's own colour, no box: it reads as part of the grid, not stuck on top
+    color: isSel ? Qt.rgba(tone.r, tone.g, tone.b, 0.28) : Qt.rgba(tone.r, tone.g, tone.b, ma.containsMouse ? 0.2 : 0.11)
+    border.width: isSel ? 1 : 0; border.color: tone
+    Rectangle { width: 2; height: parent.height; color: nc.tone }
 
     Row {
         visible: nc.compact
         x: 8; width: parent.width - 12; anchors.verticalCenter: parent.verticalCenter; spacing: 5; clip: true
-        FText { text: nc.occ && !nc.occ.allDay ? Fq.fmtTime(new Date(nc.occ.startTime), "hh:mm") : ""; color: Fq.sub; font.pixelSize: 12 }
-        FText { text: (nc.clash ? "⚠ " : "") + (nc.occ ? (nc.occ.title || Fq.t("(untitled)")) : ""); color: nc.clash ? Fq.warn : Fq.text; font.pixelSize: 12
-                font.strikeout: nc.status === "Cancelled" }
+        MText { text: nc.occ && !nc.occ.allDay ? Fq.fmtTime(new Date(nc.occ.startTime), "hh:mm") : ""; color: Fq.sub; anchors.verticalCenter: parent.verticalCenter }
+        FText { text: (nc.clash ? "⚠ " : "") + (nc.occ ? (nc.occ.title || Fq.t("(untitled)")) : ""); color: nc.clash ? Fq.warn : Fq.text; font.pixelSize: 12; font.weight: Font.Medium
+                anchors.verticalCenter: parent.verticalCenter; font.strikeout: nc.status === "Cancelled" }
     }
     Image {   // poster thumbnail (#15) on full cards wide enough for it
         id: thumb
@@ -37,9 +39,9 @@ Rectangle {
         id: col
         visible: !nc.compact
         x: 10; width: parent.width - 14 - thumb.width; anchors.verticalCenter: parent.verticalCenter; spacing: 1
-        FText { width: parent.width; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; font.pixelSize: 13
+        FText { width: parent.width; elide: Text.ElideRight; wrapMode: Text.Wrap; maximumLineCount: 2; font.pixelSize: 13; font.weight: Font.Medium
                 text: nc.occ ? (nc.occ.title || Fq.t("(untitled)")) : ""; font.strikeout: nc.status === "Cancelled" }
-        FText { width: parent.width; elide: Text.ElideRight; font.pixelSize: 12; color: nc.clash ? Fq.warn : Fq.sub
+        MText { width: parent.width; elide: Text.ElideRight; color: nc.clash ? Fq.warn : Fq.sub
                 text: nc.occ ? [(nc.clash ? "⚠ " : "") + (nc.occ.allDay ? Fq.t("All day") : Fq.fmtTime(new Date(nc.occ.startTime), "hh:mm")),
                                 Nights.fieldOf(nc.occ, "venue"), nc.status].filter(function (x) { return !!x }).join(" · ") : "" }
     }
