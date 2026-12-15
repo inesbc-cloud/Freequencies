@@ -1658,7 +1658,7 @@ var PT = {
 "Instagram": "Instagram",
 "Newsletter": "Newsletter",
 "show day": "dia do evento",
-"Racialised person": "Pessoa racializada",
+"Marginalised communities": "Comunidades marginalizadas",
 "Only mine": "Só o que é meu",
 "remove (organiser)": "remover (organização)",
 "Remove?": "Remover?",

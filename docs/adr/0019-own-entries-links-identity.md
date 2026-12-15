@@ -33,12 +33,11 @@ replace with a broader, self-chosen term.
   never through a shell. Every web link in the view goes through `Fq.openLink` → `app.openLink`:
   core first; with an older core, `Qt.openUrlExternally` and the link is copied too, so it's never
   lost. The three "Wider networks" addresses were checked live and point at the useful page.
-- **Identity tags.** "Black" and "Person of colour" become one option, "Racialised person" (PT
-  "Pessoa racializada", the term Portuguese anti-racist collectives use for themselves). "Roma" and
-  "Migrant / diaspora" stay separate: they're different experiences. "In your own words" is named in
-  the form as the place for anything else. Saved entries with the old options read as the new one
-  (`POOL_SELF_OLD`). We didn't use "BIPOC" (a US term, little used in Portugal) or "marginalised
-  communities" (describes what's done to people, not how they describe themselves).
+- **Identity tags.** "Black", "Person of colour", "Roma" and "Migrant / diaspora" become one
+  option, "Marginalised communities" (PT "Comunidades marginalizadas"), chosen by Ines over
+  "Pessoa racializada", "BIPOC" and no tag at all: no single group is named, and nobody is sorted by
+  race or origin. "In your own words" is named in the form as the place to say more. Saved entries
+  with the old options read as the new one (`POOL_SELF_OLD`).
 
 ## Not done
 

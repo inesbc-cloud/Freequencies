@@ -32,12 +32,13 @@ var POST_STATUS = ["Open", "Done"]
 var POOL_DOES = ["DJ", "Live", "Band", "Vocals / MC", "Performance", "Visuals / VJ", "Sound art"]
 var POOL_OPEN = ["Club nights", "Festivals", "Daytime / all-ages", "Benefits", "B2B / collabs", "Mentoring someone", "Being mentored"]
 var POOL_GIGS = ["Just starting", "A few gigs", "Regular", "Touring"]
-// ADR 0019: one broad "Racialised person" (PT "Pessoa racializada", the term Portuguese anti-racist
-// collectives use) instead of naming single groups; anything else goes in "In your own words".
-var POOL_SELF = ["Woman", "Non-binary", "Trans", "Queer / LGBTQIA+", "Racialised person", "Roma", "Migrant / diaspora",
+// ADR 0019: one broad "Marginalised communities" (PT "Comunidades marginalizadas", Ines's choice)
+// instead of naming single groups by race or origin; anything else goes in "In your own words".
+var POOL_SELF = ["Woman", "Non-binary", "Trans", "Queer / LGBTQIA+", "Marginalised communities",
                  "Disabled", "Neurodivergent", "Working-class background", "Over 40"]
 // Options that were offered before and what they read as now (saved entries keep working).
-var POOL_SELF_OLD = { "Black": "Racialised person", "Person of colour": "Racialised person" }
+var POOL_SELF_OLD = { "Black": "Marginalised communities", "Person of colour": "Marginalised communities", "Racialised person": "Marginalised communities",
+                     "Roma": "Marginalised communities", "Migrant / diaspora": "Marginalised communities" }
 function poolSelf(list) {
     var out = []
     ;(Array.isArray(list) ? list : []).forEach(function (x) { var y = POOL_SELF_OLD[x] || x; if (POOL_SELF.indexOf(y) >= 0 && out.indexOf(y) < 0) out.push(y) })

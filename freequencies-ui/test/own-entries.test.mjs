@@ -23,14 +23,15 @@ test("own entries: duplicates in the artist pool are flagged by name", () => {
   const xs = [{ id: "p1", d: { name: "Maria Paula" } }, { id: "p2", d: { name: "maria  paula" } }, { id: "p3", d: { name: "Bo" } }];
   assert.deepEqual(plain(Mine.dupes(xs, (x) => x.d.name)), { p1: 2, p2: 2 });
 });
-test("identity tags: 'Black' is no longer offered; older entries read as 'Racialised person'", () => {
+test("identity tags: 'Black' is no longer offered; race and origin tags read as 'Marginalised communities'", () => {
   assert.equal(N.POOL_SELF.indexOf("Black"), -1);
-  assert.ok(N.POOL_SELF.indexOf("Racialised person") >= 0);
-  const d = N.clean("pool", { name: "A", contact: "a", consent: OK, self: ["Black", "Person of colour", "Woman"] }).data;
-  assert.deepEqual(plain(d.self), ["Racialised person", "Woman"]);
+  assert.ok(N.POOL_SELF.indexOf("Marginalised communities") >= 0);
+  for (const x of ["Person of colour", "Racialised person", "Roma", "Migrant / diaspora"]) assert.equal(N.POOL_SELF.indexOf(x), -1);
+  const d = N.clean("pool", { name: "A", contact: "a", consent: OK, self: ["Black", "Roma", "Woman"] }).data;
+  assert.deepEqual(plain(d.self), ["Marginalised communities", "Woman"]);
   const anchor = { ext: [{ ns: "xyz.freequencies", kind: "pool", id: "p1", author: "0xa", hlc: { wall: 1 },
     data: { name: "A", contact: "a", consent: OK, self: ["Black"], updated: "2026-12-01" } }] };
   const all = P.entries(anchor, {}, "2026-12-15");
-  assert.deepEqual(plain(all[0].d.self), ["Racialised person"]);
-  assert.deepEqual(plain(P.entries(anchor, { self: "Racialised person" }, "2026-12-15").map((x) => x.id)), ["p1"]);
+  assert.deepEqual(plain(all[0].d.self), ["Marginalised communities"]);
+  assert.deepEqual(plain(P.entries(anchor, { self: "Marginalised communities" }, "2026-12-15").map((x) => x.id)), ["p1"]);
 });
