@@ -54,7 +54,7 @@ and Android 0.3.0 (vc3) on [freequencies.vpavlin.xyz](https://freequencies.vpavl
 | Event page linking artists, crew, budget, tasks, gear | ⬜ | |
 | "Same artist booked twice" warnings | ✅ | same Kith contact (or name) on overlapping or same-day nights; `mobile/src/app/lineup.ts` |
 | Analytics (events per month, attendance, revenue) | ⬜ | |
-| Integrations: tickets, weather, venue maps | 🔨 | weather 🧪 (ADR 0013); tickets and maps ⬜ |
+| Integrations: tickets, weather, venue maps | 🔨 | weather 🧪 (ADR 0013); venue map 🧪 (ADR 0015); tickets ⬜ |
 | Public copy of a night for attendees, kept in step automatically ([ADR 0008](adr/0008-public-copy-of-a-night.md)) | 🧪 | desktop `freequencies_ui` 0.5.0 (needs `scala` 0.12.4) + Android 0.5.0 in testing |
 
 ## 5. Track A on the desktop: Freequencies rebuilt on Scala's app ([ADR 0009](adr/0009-desktop-on-scala-and-track-a-data.md))
@@ -87,7 +87,8 @@ not yet on real Basecamp (issue #29); none counts as done until Android reads it
 | Funding library: winning applications with documents, links to funders and open calls; its own "Funding library" calendar (marker field `fq_funding`, one anchor event), ext kinds `fund-app` / `fund-link` | — | 🧪 |
 | Community board in Network (looking for / offering / selling / buying / swaps, replies), "when can you?" availability polls (event and Network), same-week and busy-month notes for artists and crew, weather forecast on every night in the next 16 days via `freequencies_core` 0.2.0 / Open-Meteo, louder for outdoor nights ([ADR 0013](adr/0013-community-board-and-availability.md)); ext kinds `post` / `answer` / `avail` / `avail-ans` | — | 🧪 |
 | Basecamp 0.4 (0.4.1): both modules build with logos-module-builder 0.4.0 (Basecamp 0.4's protocol and Qt SDK); `freequencies_ui` 0.16.0 + `freequencies_core` 0.3.0; QML imports checked against Basecamp's new Qt-module allowlist; install through *Install local package*, since Basecamp now refuses hand-edited installs | — | 🧪 |
+| Inclusive artist pool (artists add themselves, consent required, optional self-description, fair daily order, local shortlist, "where to start"), venue map (offline, Tejo outline, nights per venue), alerts under the header (comments, replies, borrows, poll answers, new events, tasks due) and desktop notifications via `freequencies_core` 0.4.0 `notify` ([ADR 0015](adr/0015-artist-pool-map-alerts.md)); ext kind `pool`; `freequencies_ui` 0.17.0 | — | 🧪 |
 | Android readers for the new kinds | #28 | ⬜ |
 | Test pass on real Basecamp | #29 | ⬜ |
-| Not planned yet: push notifications, embedded venue map, ticketing API | — | ⬜ |
+| Not planned yet: server push (alerts need Basecamp open), tiled street map, ticketing API | — | ⬜ |
 

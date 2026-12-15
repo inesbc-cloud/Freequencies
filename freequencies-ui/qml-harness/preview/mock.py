@@ -101,6 +101,35 @@ EVENTS = [
 EVENTS[0]["ext"].append(F(E25, "public", {"calendar": "cal-pub"}, id="public:" + E25 + ":abc"))
 EVENTS[0]["ext"].append(F(E25, "file", {"cid": "zDvZRwzm2poster", "visibility": "public"}, id="file:" + E25 + ":zDvZRwzm2poster"))
 
+# FQ_MOCK_NETWORK=1: a Lisboa calendar with the Network anchor, venues with coordinates, the artist
+# pool and some activity from someone else (for the map, the pool and the alerts).
+if os.environ.get("FQ_MOCK_NETWORK"):
+    CALS.append({"id": "cal-lisboa", "name": "Lisboa", "schema": SCHEMA + [{"key": "fq_community", "label": "Freequencies community calendar", "type": "text"},
+                 {"key": "fq_network", "label": "Freequencies network", "type": "text"}], "owner": OTHER, "authorAddr": ME, "roles": {ME: "editor"}, "collab": True, "open": True, "color": "#ff4fa3"})
+    NA = "ev-network"
+    now = int(time.time() * 1000)
+    def N(kind, data, id, author=ME, ago=0): return ext("xyz.freequencies", kind, NA, data, id=id, author=author, wall=now - ago)
+    CONSENT = ["This is me, and promoters may contact me about gigs"]
+    today = dt.date.today().isoformat()
+    EVENTS.append({"id": NA, "calendarId": "cal-lisboa", "title": "Freequencies network", "startTime": ms(2000, 1, 1, 12), "endTime": ms(2000, 1, 1, 13), "allDay": True,
+                   "creatorId": OTHER, "fields": {"fq_network": "anchor"}, "rsvps": {}, "ext": [
+        N("venue", {"name": "Damas", "area": "Graça", "capacity": 200, "coords": "38.7183, -9.1285"}, "v1"),
+        N("venue", {"name": "Musicbox", "area": "Cais do Sodré", "capacity": 450, "coords": "38.7071, -9.1446"}, "v2", OTHER),
+        N("venue", {"name": "Lounge", "area": "Cais do Sodré", "coords": "38.7076, -9.1437"}, "v3", OTHER),
+        N("venue", {"name": "Lux Frágil", "area": "Santa Apolónia", "capacity": 1200, "coords": "38.7146, -9.1225"}, "v4", OTHER),
+        N("venue", {"name": "Quinta do Mocho", "area": "Sacavém", "outdoor": "Yes", "coords": "38.7848, -9.1036"}, "v5", OTHER),
+        N("venue", {"name": "ZDB", "area": "Bairro Alto"}, "v6", OTHER),
+        N("pool", {"name": "Perolidade", "pronouns": "she/her", "does": ["DJ", "Live"], "genres": "afro-house, gqom", "based": "Amadora", "contact": "@perolidade",
+                   "links": "https://soundcloud.com/example", "open": ["Club nights", "B2B / collabs"], "gigs": "Regular", "self": ["Woman", "Black"],
+                   "words": "Kuduro kid turned selector. I play loud and I want the floor to feel safe.", "consent": CONSENT, "updated": today}, "pl1", OTHER),
+        N("pool", {"name": "Rezmorah", "pronouns": "they/them", "does": ["Live", "Sound art"], "genres": "ambient, noise", "based": "Lisboa", "contact": "rez@example.org",
+                   "open": ["Being mentored", "Daytime / all-ages"], "gigs": "Just starting", "self": ["Non-binary", "Neurodivergent"], "access": "A quiet room before the set.",
+                   "fee": "ask me", "consent": CONSENT, "updated": today}, "pl2", "0xc"),
+        N("pool", {"name": "Van Der", "does": ["DJ"], "genres": "electro", "based": "Porto", "contact": "@vander", "gigs": "Touring", "consent": CONSENT, "updated": "2025-03-01"}, "pl3", "0xd"),
+        N("post", {"type": "Selling", "topic": "Gear", "title": "Juno-60", "price": "900€", "status": "Open"}, "p1", ME, 86400000),
+        N("answer", {"post": "p1", "text": "Is it still there? Can I try it on Saturday?"}, "a1", OTHER, 3600000),
+    ]})
+
 WB_FORMS = {}
 
 BOOKS = [{"id": "bk1", "name": "Lisbon artists"}]
@@ -129,6 +158,8 @@ class Bridge(QObject):
                     h["wind_speed_10m"].append(42 if wet else 14); h["weather_code"].append(63 if wet else (2 if t.hour % 5 else 0))
                 off = int(-time.timezone if not time.daylight else -time.altzone)
                 return {"ok": True, "body": json.dumps({"utc_offset_seconds": off, "hourly": h})}
+            if method == "coreVersion": return "0.4.0"
+            if method == "notify": print("NOTIFY", a); return {"ok": True}
             return ""
         if module == "scala":
             if method == "coreVersion": return "0.12.7"

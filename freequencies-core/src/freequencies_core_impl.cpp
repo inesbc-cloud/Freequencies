@@ -4,7 +4,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <deque>
+#include <string>
+#include <vector>
 #include <nlohmann/json.hpp>
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char** environ;
 
 using json = nlohmann::json;
 
@@ -36,7 +44,7 @@ std::string curlCommand(const char* url) {
 FreequenciesCoreImpl::FreequenciesCoreImpl() = default;
 FreequenciesCoreImpl::~FreequenciesCoreImpl() = default;
 
-std::string FreequenciesCoreImpl::coreVersion() const { return "0.3.0"; }
+std::string FreequenciesCoreImpl::coreVersion() const { return "0.4.0"; }
 
 std::string FreequenciesCoreImpl::listFeeds() const {
     json out = json::array();
@@ -103,4 +111,54 @@ std::string FreequenciesCoreImpl::fetchFeed(const std::string& feedId) {
     if (rc != 0 || body.find("BEGIN:VCALENDAR") == std::string::npos)
         return json{ { "ok", false }, { "error", "fetch failed" } }.dump();
     return json{ { "ok", true }, { "id", f->id }, { "body", body }, { "bytes", body.size() } }.dump();
+}
+
+namespace {
+// Plain, short text for a notification: no control characters, at most `max` bytes, cut on a UTF-8
+// character boundary.
+std::string plainText(const std::string& in, size_t max) {
+    std::string out;
+    for (unsigned char c : in) {
+        if (c == '\n' || c == '\r' || c == '\t') { out.push_back(' '); continue; }
+        if (c < 0x20 || c == 0x7f) continue;
+        out.push_back(static_cast<char>(c));
+    }
+    if (out.size() > max) {
+        size_t cut = max;
+        while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xC0) == 0x80) --cut;
+        out = out.substr(0, cut) + "\xE2\x80\xA6";   // …
+    }
+    return out;
+}
+std::deque<std::time_t> gRecent;   // when the last notifications went out (rate limit)
+
+// Run a program with arguments (no shell) and wait for it; true if it exited with 0.
+bool run(const std::vector<std::string>& args) {
+    std::vector<char*> argv;
+    for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+    argv.push_back(nullptr);
+    pid_t pid = 0;
+    if (posix_spawnp(&pid, argv[0], nullptr, nullptr, argv.data(), environ) != 0) return false;
+    int status = 0;
+    if (waitpid(pid, &status, 0) < 0) return false;
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+}  // namespace
+
+std::string FreequenciesCoreImpl::notify(const std::string& title, const std::string& body) {
+    std::string t = plainText(title, 120), b = plainText(body, 240);
+    if (t.empty()) t = "Freequencies";
+    std::time_t now = std::time(nullptr);
+    while (!gRecent.empty() && now - gRecent.front() > 60) gRecent.pop_front();
+    if (gRecent.size() >= 10) return json{ { "ok", false }, { "error", "too many notifications" } }.dump();
+    gRecent.push_back(now);
+#ifdef __APPLE__
+    // The texts are AppleScript arguments (item 1 / item 2 of argv), so nothing in them is run as script.
+    bool ok = run({ "/usr/bin/osascript", "-e", "on run argv", "-e",
+                    "display notification (item 2 of argv) with title \"Freequencies\" subtitle (item 1 of argv)",
+                    "-e", "end run", t, b });
+#else
+    bool ok = run({ "notify-send", "--app-name=Freequencies", "--", t, b });
+#endif
+    return ok ? json{ { "ok", true } }.dump() : json{ { "ok", false }, { "error", "no notification service" } }.dump();
 }

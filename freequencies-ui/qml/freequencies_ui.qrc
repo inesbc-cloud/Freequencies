@@ -113,5 +113,11 @@
         <file>fq/views/ResourcesView.qml</file>
         <file>fq/popups/InspectionPopup.qml</file>
         <file>fq/popups/HelpPopup.qml</file>
+        <file>fq/lib/pool.js</file>
+        <file>fq/lib/map.js</file>
+        <file>fq/lib/alerts.js</file>
+        <file>fq/views/PoolView.qml</file>
+        <file>fq/views/MapView.qml</file>
+        <file>fq/popups/AlertsPopup.qml</file>
     </qresource>
 </RCC>

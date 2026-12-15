@@ -16,3 +16,4 @@
 | [0012](0012-design-pass.md) | Design pass: four tabs, one accent, quieter controls | proposed |
 | [0013](0013-community-board-and-availability.md) | Community board, "when can you?" polls, same-week notes, weather | proposed |
 | [0014](0014-type-and-lines.md) | Type and lines: three bundled faces, two line weights, one spacing scale | proposed |
+| [0015](0015-artist-pool-map-alerts.md) | Inclusive artist pool, venue map, alerts and desktop notifications | proposed |
