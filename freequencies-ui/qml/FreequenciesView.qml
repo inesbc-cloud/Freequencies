@@ -46,6 +46,7 @@ import "fq/lib/duplicate.js" as Dup
 import "fq/lib/filters.js" as Filters
 import "fq/lib/clashes.js" as Clashes
 import "fq/lib/weather.js" as Weather
+import "fq/lib/alerts.js" as Alerts
 import "templates.js" as Tpl
 
 Item {
@@ -270,6 +271,7 @@ Item {
         root.ready = root.hasBridge()
         if (root.ready) {
             root.checkCoreVersion()
+            root.checkFqCore()
             root.coreAsync("getIdentity", [], function (r) { root.myIdentity = String(root.j(r, "")) })
             refresh()
         }
@@ -330,6 +332,7 @@ Item {
                     evs = evs.filter(function (e) { return !(e.fields && e.fields[Network.MARKER] === "anchor") })
                     root.calendars = cals; root.calAddr = ca; root.scalaEvents = evs; root.events = evs.concat(root.listings)
                     root.refreshBusy = false
+                    root.computeAlerts()
                     if (root.refreshAgain) { root.refreshAgain = false; root.refresh() }
                 })
             })
@@ -630,6 +633,47 @@ Item {
     function vote(ev, pollId, choice) { root.putLatest(ev, "vote", { poll: pollId, choice: choice }, Fq.t("Voted"), function (d) { return d.poll === pollId }) }
     // My address on a calendar (who "me" is for votes and ownership).
     function meOn(ev) { var c = ev ? (root.calById(ev.calendarId) || null) : null; return c ? (c.authorAddr || "") : "" }
+
+    // ── Alerts (fq/lib/alerts.js, ADR 0015): what changed for me since I last looked, worked out on
+    // this computer after each refresh; shown under the bell and, with freequencies_core 0.4.0+, as
+    // desktop notifications. Nothing is sent anywhere.
+    Settings { id: alertStore; category: "freequencies-alerts"; property string seen: ""; property string off: "{}"; property bool desktop: true; property double since: 0 }
+    property var alertList: []
+    property int alertUnread: 0
+    property var alertsOff: { try { return JSON.parse(alertStore.off) || {} } catch (e) { return {} } }
+    property alias alertsDesktop: alertStore.desktop
+    property alias alertsSince: alertStore.since       // first run on this computer (the preview sets it)
+    property alias alertsSeen: alertStore.seen
+    property string fqCoreVer: ""            // freequencies_core's version ("" = not installed or older than 0.3)
+    readonly property bool canDesktopNotify: root.fqCoreVer !== "" && !root.verLt(root.fqCoreVer, "0.4.0")
+    function setAlertKind(k, on) { var o = {}; for (var x in root.alertsOff) o[x] = root.alertsOff[x]; if (on) delete o[k]; else o[k] = false; alertStore.off = JSON.stringify(o); root.computeAlerts() }
+    function computeAlerts() {
+        var now = Date.now(), seen = {}
+        try { seen = alertStore.seen ? JSON.parse(alertStore.seen) : {} } catch (e) { seen = {} }
+        if (!alertStore.since) alertStore.since = now
+        // the first two minutes of a new install: whatever syncs in counts as already seen
+        var first = now - alertStore.since < 120000
+        var a = root.networkAnchor
+        var list = Alerts.collect({ nights: root.freqNights.filter(function (e) { return !Listings.isListing(e) }), meOf: function (cid) { return root.calAddr[cid] || "" },
+                                    anchor: a, anchorMe: a ? root.meOn(a) : "", now: now, kinds: root.alertsOff })
+        var m = Alerts.merge(list, seen, now, first)
+        alertStore.seen = JSON.stringify(m.seen)
+        root.alertList = m.list; root.alertUnread = m.unread
+        if (root.alertsDesktop && root.canDesktopNotify && m.fresh.length) {
+            m.fresh.slice(0, 3).forEach(function (x) { root.callVia("freequencies_core", "notify", [root.alertTitle(x), x.body || ""], function () {}) })
+            if (m.fresh.length > 3) root.callVia("freequencies_core", "notify", [Fq.t("Freequencies"), Fq.t("and %1 more", [m.fresh.length - 3])], function () {})
+        }
+    }
+    function alertTitle(x) { return Fq.t(x.title, x.targ || []) }
+    function readAlerts() {
+        var seen = {}; try { seen = alertStore.seen ? JSON.parse(alertStore.seen) : {} } catch (e) {}
+        alertStore.seen = JSON.stringify(Alerts.readAll(seen)); root.computeAlerts()
+    }
+    function openAlert(x) {
+        if (x.night) { var ev = root.eventById(x.night); if (ev) root.openOccurrence(ev) }
+        else if (x.tab) { root.section = "network"; networkView.tab = x.tab }
+    }
+    function checkFqCore() { root.callVia("freequencies_core", "coreVersion", [], function (r) { root.fqCoreVer = root.unq(r) }) }
 
     // ── Resources: inspections log and lessons learnt (fq/lib/legal.js) ──
     function logInspection(night, data, cb) {
@@ -1299,6 +1343,7 @@ Item {
     property string soonText: ""        // "<title> starts in <N> min"
     property bool soonVisible: false
     property real dismissedOcc: -1      // occ timestamp the user dismissed
+    property real notifiedOcc: -1       // occ timestamp last sent as a desktop notification
     // Honours each event's reminder (None / 10 min / 30 min / 1 hour / 1 day; default 10 min), like the
     // phone: the banner appears once now is within that lead of the start.
     function reminderLeadMs(ev) {
@@ -1325,6 +1370,8 @@ Item {
                 + (root.soonLabel(best.startTime - now) === "tomorrow" ? " at " + Fq.fmtTime(new Date(best.startTime), "hh:mm") : "")
             root.soonOcc = best
             root.soonVisible = true
+            // the same reminder on the desktop, once per occurrence (freequencies_core 0.4.0+)
+            if (root.alertsDesktop && root.canDesktopNotify && root.notifiedOcc !== best.occ) { root.notifiedOcc = best.occ; root.callVia("freequencies_core", "notify", [best.title || "Freequencies", root.soonText], function () {}) }
         } else {
             root.soonOcc = best
             root.soonVisible = false
@@ -1376,6 +1423,12 @@ Item {
         NavTab { objectName: "tabPromo"; text: Fq.t("Promo"); active: root.group === "promo"; onClicked: root.section = "promo" }
         NavTab { objectName: "tabCommunity"; text: Fq.t("Community"); active: root.group === "community"; onClicked: if (root.group !== "community") root.section = "network" }
         Item { implicitWidth: 10 }
+        Rectangle {   // alerts (ADR 0015): what changed for me; the count is what I haven't seen
+            objectName: "alertsButton"
+            implicitWidth: alT.implicitWidth + 20; implicitHeight: 32; color: alMA.containsMouse ? Fq.surface2 : "transparent"; border.width: 1; border.color: root.alertUnread > 0 ? Fq.lime : Fq.line
+            FText { id: alT; anchors.centerIn: parent; text: root.alertUnread > 0 ? Fq.t("ALERTS %1", [root.alertUnread]) : Fq.t("ALERTS"); color: root.alertUnread > 0 ? Fq.lime : Fq.sub; font.pixelSize: 12; font.bold: root.alertUnread > 0; font.letterSpacing: 1.2 }
+            MouseArea { id: alMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: alertsPopup.show() }
+        }
         FqButton { text: Fq.t("+ Event"); primary: true; onClicked: root.openQuickNight() }
         Rectangle {   // HELP: emergency numbers, tonight's on-call contact and lawyer, your rights
             objectName: "helpButton"
@@ -1400,6 +1453,7 @@ Item {
         anchors.top: soonBanner.bottom; anchors.left: parent.left; anchors.right: parent.right
     }
     HelpPopup { id: helpPopup; app: root }
+    AlertsPopup { id: alertsPopup; app: root }
     property alias dlgHelp: helpPopup
 
     // Skin switcher, bottom right: Classic · 8-bit (remembered)

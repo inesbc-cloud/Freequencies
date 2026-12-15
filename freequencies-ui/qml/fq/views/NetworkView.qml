@@ -1,6 +1,6 @@
 // Network: what collectives share with each other in Lisboa — a community board (looking for,
 // offering, selling, buying, swaps), a venue directory, a gear library, a crew pool, and polls
-// (quick votes and "when can you?"). One place, five tabs, one search box.
+// (quick votes and "when can you?"), an artist pool and a map (ADR 0015). One place, one search box.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -15,7 +15,7 @@ Item {
     id: nv
     objectName: "networkView"
     property var app
-    property string tab: "board"             // board | venues | gear | crew | media | polls
+    property string tab: "board"             // board | pool | venues | map | gear | crew | media | polls
     property string beat: ""
     property string postType: ""
     property string postTopic: ""
@@ -47,7 +47,7 @@ Item {
                 Layout.fillWidth: true; spacing: 10
                 DText { text: Fq.t("NETWORK"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
-                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }]
+                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "pool", l: "Artist pool" }, { k: "venues", l: "Venues" }, { k: "map", l: "Map" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }]
                     delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: nv.tab === modelData.k; onClicked: { nv.tab = modelData.k; nv.query = ""; search.text = "" } } }
             }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
@@ -67,12 +67,12 @@ Item {
 
             RowLayout {
                 visible: !!nv.anchor; Layout.fillWidth: true; spacing: 8
-                Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "media" ? Fq.t("Search press: name, outlet, city…") : nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
-                    visible: nv.tab !== "polls"; onTextChanged: nv.query = text }
-                Item { visible: nv.tab === "polls"; Layout.fillWidth: true }
+                Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "media" ? Fq.t("Search press: name, outlet, city…") : nv.tab === "pool" ? Fq.t("Search artists: name, sound, city…") : nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
+                    visible: nv.tab !== "polls" && nv.tab !== "map"; onTextChanged: nv.query = text }
+                Item { visible: nv.tab === "polls" || nv.tab === "map"; Layout.fillWidth: true }
                 FqButton { visible: nv.tab === "polls"; text: Fq.t("+ When can you?"); onClicked: netPopup.openFor("avail", null, null) }
-                FqButton { primary: true; text: nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
-                    onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
+                FqButton { visible: nv.tab !== "pool"; primary: true; text: nv.tab === "map" ? Fq.t("+ Venue") : nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
+                    onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" || nv.tab === "map" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
             }
 
             // ── board ──
@@ -122,6 +122,10 @@ Item {
                     }
                 }
             }
+
+            // ── artist pool and map (own files, ADR 0015) ──
+            PoolView { visible: !!nv.anchor && nv.tab === "pool"; Layout.fillWidth: true; app: nv.app; anchor: nv.anchor; me: nv.me; today: nv.today; query: nv.query; netPopup: netPopup }
+            MapView { visible: !!nv.anchor && nv.tab === "map"; Layout.fillWidth: true; app: nv.app; anchor: nv.anchor; me: nv.me; netPopup: netPopup }
 
             // ── venues ──
             Flow { visible: !!nv.anchor && nv.tab === "venues" && nv.missing.length > 0; Layout.fillWidth: true; spacing: 6

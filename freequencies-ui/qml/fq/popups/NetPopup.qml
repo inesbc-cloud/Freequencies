@@ -49,6 +49,8 @@ Win {
         ColumnLayout {
             id: body
             width: parent.width; spacing: 7
+            FText { visible: np.kind === "pool"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12
+                text: Fq.t("Add yourself, not someone else. Everything here is seen by Lisboa members only and never goes into public copies. Only your name, contact and consent are needed. Under “How you describe yourself”, tick only what you want every member to see, or nothing. You can change it or remove yourself at any time.") }
             Repeater {
                 model: np.spec ? np.spec.fields : []
                 delegate: ColumnLayout {

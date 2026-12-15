@@ -27,4 +27,9 @@ public:
     /// Hourly forecast (next 16 days) from Open-Meteo at a point given as decimal strings.
     /// JSON: {"ok":true,"body":"<open-meteo json>"} or {"ok":false,"error":…}.
     std::string fetchWeather(const std::string& lat, const std::string& lon);
+    /// Show a desktop notification (macOS Notification Centre via osascript, Linux via notify-send).
+    /// Plain text only: control characters are dropped and both parts are cut short; the text goes
+    /// to the program as arguments, never through a shell. At most 10 a minute.
+    /// JSON: {"ok":true} or {"ok":false,"error":…}.
+    std::string notify(const std::string& title, const std::string& body);
 };
