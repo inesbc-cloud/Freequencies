@@ -27,6 +27,6 @@ Win {
         Layout.fillWidth: true; Layout.topMargin: 8; spacing: 8
         FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11; text: Fq.t("Announced publicly; check clashes before you book the same night.") }
         FqButton { text: Fq.t("Close"); onClicked: lp.close() }
-        FqButton { visible: lp.link !== ""; text: Fq.t("Open on ") + (lp.src || Fq.t("the web")) + " ↗"; primary: true; onClicked: Qt.openUrlExternally(lp.link) }
+        FqButton { visible: lp.link !== ""; text: Fq.t("Open on ") + (lp.src || Fq.t("the web")) + " ↗"; primary: true; onClicked: Fq.openLink(lp.link) }
     }
 }

@@ -79,6 +79,14 @@ Rectangle {
                     FqButton { text: Fq.t("Edit details"); onClicked: panel.app.openEditEvent(panel.occ) }
                     FqButton { text: panel.app.dupBusy ? Fq.t("Copying…") : Fq.t("Duplicate"); enabled: panel.canEdit && !panel.app.dupBusy; onClicked: panel.app.duplicateNight(panel.night) }
                     Item { Layout.fillWidth: true }
+                    FqButton { objectName: "deleteNight"; visible: !!panel.night && panel.app.canEditEvent(panel.cal, panel.night); text: Fq.t("Delete"); onClicked: panel.app.askDeleteNight(panel.occ || panel.night) }
+                }
+                Repeater {   // the same event added twice? (ADR 0019): point at the other copy
+                    model: panel.night ? panel.app.lookalikesOf(panel.night) : []
+                    delegate: RowLayout { required property var modelData; Layout.fillWidth: true; Layout.topMargin: 6; spacing: 10
+                        FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 12; textFormat: Text.PlainText
+                            text: Fq.t("Looks like the same event twice: “%1” is also on %2. Keep one and delete the other.", [modelData.title || "", Fq.fmtDateTime(new Date(modelData.startTime), "d MMM hh:mm")]) }
+                        Link { text: Fq.t("open the other"); onClicked: panel.app.selectNight(modelData) } }
                 }
                 FText { visible: !!panel.night && !panel.canEdit; Layout.fillWidth: true; Layout.topMargin: 8; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 12
                     text: Fq.t("Read-only: you're a ") + Nights.roleOf(panel.cal) + Fq.t(" on this calendar.") }

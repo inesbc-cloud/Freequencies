@@ -39,7 +39,7 @@ Win {
     function openFor(b) {
         var cal = app.calById(night.calendarId)
         id_ = b ? b.id : ""; contact = b ? b.contact : ""; book = b ? b.book : ""; status = b ? b.status : "asked"
-        canRemove = !!b && ((!!cal && b.author === cal.authorAddr) || app.isEditorOf(cal))
+        canRemove = !!b && (app.isMineOn(night, b.author) || app.isEditorOf(cal))
         query = ""; search.text = ""
         nameIn.text = b ? b.name : ""; setIn.text = b ? b.set : ""
         fLocal = !!b && b.local === true; fWnb = !!b && b.wnb === true; fFirst = !!b && b.first === true

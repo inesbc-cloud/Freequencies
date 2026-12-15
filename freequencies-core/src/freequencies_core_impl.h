@@ -32,4 +32,9 @@ public:
     /// to the program as arguments, never through a shell. At most 10 a minute.
     /// JSON: {"ok":true} or {"ok":false,"error":…}.
     std::string notify(const std::string& title, const std::string& body);
+    /// Open a web link in the default browser (macOS `open`, Linux `xdg-open`). Basecamp's views can't
+    /// open links themselves. Only http(s) addresses with no spaces or control characters, at most
+    /// 2048 bytes; the address goes to the program as one argument, never through a shell. At most
+    /// 20 a minute. JSON: {"ok":true} or {"ok":false,"error":…}.
+    std::string openLink(const std::string& url);
 };

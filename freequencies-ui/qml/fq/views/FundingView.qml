@@ -91,7 +91,7 @@ Flickable {
                                     readonly property bool ok: Funding.docAvailable(fv.anchor, modelData.cid)
                                     text: "↓ " + modelData.name + (ok ? "" : Fq.t(" (removed)")); tone: ok ? Fq.acid : Fq.faint
                                     onClicked: if (ok) fv.app.openAttachment(fv.anchor.calendarId, modelData.cid, modelData.name) } }
-                            Link { visible: !!ac.d.url; text: Fq.t("link ↗"); onClicked: Qt.openUrlExternally(ac.d.url) }
+                            Link { visible: !!ac.d.url; text: Fq.t("link ↗"); onClicked: Fq.openLink(ac.d.url) }
                             Link { visible: ac.modelData.author === fv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: fundPopup.openFor("fund-app", ac.modelData) }
                         }
                     }
@@ -131,7 +131,7 @@ Flickable {
                         FText { visible: !!lc.d.notes; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText; text: lc.d.notes || "" }
                         Flow {
                             Layout.fillWidth: true; Layout.topMargin: 3; spacing: 14
-                            Link { text: Fq.t("open ↗"); onClicked: Qt.openUrlExternally(lc.d.url) }
+                            Link { text: Fq.t("open ↗"); onClicked: Fq.openLink(lc.d.url) }
                             Link { visible: lc.modelData.author === fv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: fundPopup.openFor("fund-link", lc.modelData) }
                         }
                     }

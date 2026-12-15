@@ -44,7 +44,7 @@ std::string curlCommand(const char* url) {
 FreequenciesCoreImpl::FreequenciesCoreImpl() = default;
 FreequenciesCoreImpl::~FreequenciesCoreImpl() = default;
 
-std::string FreequenciesCoreImpl::coreVersion() const { return "0.4.0"; }
+std::string FreequenciesCoreImpl::coreVersion() const { return "0.5.0"; }
 
 std::string FreequenciesCoreImpl::listFeeds() const {
     json out = json::array();
@@ -161,4 +161,29 @@ std::string FreequenciesCoreImpl::notify(const std::string& title, const std::st
     bool ok = run({ "notify-send", "--app-name=Freequencies", "--", t, b });
 #endif
     return ok ? json{ { "ok", true } }.dump() : json{ { "ok", false }, { "error", "no notification service" } }.dump();
+}
+
+namespace {
+std::deque<std::time_t> gLinks;   // when the last links were opened (rate limit)
+// http(s) only, one printable ASCII token: what the view passes after its own check.
+bool safeLink(const std::string& u) {
+    if (u.size() < 10 || u.size() > 2048) return false;
+    if (u.rfind("https://", 0) != 0 && u.rfind("http://", 0) != 0) return false;
+    for (unsigned char c : u) if (c <= 0x20 || c >= 0x7f || c == '"' || c == '\\' || c == '`') return false;
+    return true;
+}
+}  // namespace
+
+std::string FreequenciesCoreImpl::openLink(const std::string& url) {
+    if (!safeLink(url)) return json{ { "ok", false }, { "error", "not a web link" } }.dump();
+    std::time_t now = std::time(nullptr);
+    while (!gLinks.empty() && now - gLinks.front() > 60) gLinks.pop_front();
+    if (gLinks.size() >= 20) return json{ { "ok", false }, { "error", "too many links" } }.dump();
+    gLinks.push_back(now);
+#ifdef __APPLE__
+    bool ok = run({ "/usr/bin/open", url });
+#else
+    bool ok = run({ "xdg-open", url });
+#endif
+    return ok ? json{ { "ok", true } }.dump() : json{ { "ok", false }, { "error", "no browser" } }.dump();
 }

@@ -32,8 +32,17 @@ var POST_STATUS = ["Open", "Done"]
 var POOL_DOES = ["DJ", "Live", "Band", "Vocals / MC", "Performance", "Visuals / VJ", "Sound art"]
 var POOL_OPEN = ["Club nights", "Festivals", "Daytime / all-ages", "Benefits", "B2B / collabs", "Mentoring someone", "Being mentored"]
 var POOL_GIGS = ["Just starting", "A few gigs", "Regular", "Touring"]
-var POOL_SELF = ["Woman", "Non-binary", "Trans", "Queer / LGBTQIA+", "Black", "Person of colour", "Roma", "Migrant / diaspora",
+// ADR 0019: one broad "Racialised person" (PT "Pessoa racializada", the term Portuguese anti-racist
+// collectives use) instead of naming single groups; anything else goes in "In your own words".
+var POOL_SELF = ["Woman", "Non-binary", "Trans", "Queer / LGBTQIA+", "Racialised person", "Roma", "Migrant / diaspora",
                  "Disabled", "Neurodivergent", "Working-class background", "Over 40"]
+// Options that were offered before and what they read as now (saved entries keep working).
+var POOL_SELF_OLD = { "Black": "Racialised person", "Person of colour": "Racialised person" }
+function poolSelf(list) {
+    var out = []
+    ;(Array.isArray(list) ? list : []).forEach(function (x) { var y = POOL_SELF_OLD[x] || x; if (POOL_SELF.indexOf(y) >= 0 && out.indexOf(y) < 0) out.push(y) })
+    return out
+}
 var POOL_CONSENT = "This is me, and promoters may contact me about gigs"
 var SKILLS = ["Production", "Door", "Bar", "Sound", "Lights", "Security", "Stage", "Visuals", "Photo / video", "Runner", "First aid", "Driving", "Design"]
 
@@ -99,6 +108,7 @@ function clean(kind, cells) {
             d[c.k] = Math.round(n); continue
         }
         if (c.type === "pick") { if (c.opts.indexOf(v) >= 0) d[c.k] = v; continue }
+        if (c.type === "multi" && kind === "pool" && c.k === "self") v = poolSelf(v)
         if (c.type === "multi") { var arr = Array.isArray(v) ? v.filter(function (x) { return c.opts.indexOf(x) >= 0 }) : []; if (arr.length) d[c.k] = arr; continue }
         if (c.type === "lines") {
             var ls = (Array.isArray(v) ? v : String(v || "").split("\n")).map(function (x) { return Ext.str(x).trim().slice(0, 80) }).filter(function (x) { return !!x })

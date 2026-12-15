@@ -25,14 +25,22 @@ Item {
     property string skill: ""
     readonly property var anchor: app.networkAnchor
     readonly property string me: anchor ? app.meOn(anchor) : ""
+    // your own entries (ADR 0019): "Only mine" shows just what you added; edit/remove on each
+    property bool onlyMine: false
+    readonly property bool canMod: anchor ? app.canModerate(anchor) : false
+    function mine(x) { return !!x && !!nv.anchor && nv.app.isMineOn(nv.anchor, x.author) }
+    function own(list) { return nv.onlyMine ? (list || []).filter(function (x) { return nv.mine(x) }) : list }
+    function askRemove(x, label) {
+        confirm.ask(Fq.t("Remove?"), Fq.t("Remove “%1”? Everyone in Lisboa stops seeing it. This can't be undone.", [label || Fq.t("this entry")]), function () { nv.app.deleteNet(x.id) })
+    }
     readonly property string today: Fq.fmtDate(new Date(app.nowTick), "yyyy-MM-dd").replace(/[^\d-]/g, "")
-    readonly property var venues: Network.search(Network.list(anchor, "venue"), query)
-    readonly property var gear: Network.search(Network.list(anchor, "gear"), query)
-    readonly property var crew: Network.search(Network.list(anchor, "crew"), query).filter(function (c) { return !nv.skill || (c.d.skills || []).indexOf(nv.skill) >= 0 })
+    readonly property var venues: own(Network.search(Network.list(anchor, "venue"), query))
+    readonly property var gear: own(Network.search(Network.list(anchor, "gear"), query))
+    readonly property var crew: Network.search(Network.list(anchor, "crew"), query).filter(function (c) { return (!nv.skill || (c.d.skills || []).indexOf(nv.skill) >= 0) && (!nv.onlyMine || nv.mine(c)) })
     readonly property var polls: anchor ? Network.pollsOf(anchor) : []
-    readonly property var media: Network.search(Network.list(anchor, "media"), query).filter(function (m) { return !nv.beat || (m.d.beats || []).indexOf(nv.beat) >= 0 })
+    readonly property var media: Network.search(Network.list(anchor, "media"), query).filter(function (m) { return (!nv.beat || (m.d.beats || []).indexOf(nv.beat) >= 0) && (!nv.onlyMine || nv.mine(m)) })
     readonly property var avails: anchor ? Network.availsOf(anchor) : []
-    readonly property var board: anchor ? Network.search(Network.boardOf(anchor, postType, postTopic, today), query) : []
+    readonly property var board: anchor ? own(Network.search(Network.boardOf(anchor, postType, postTopic, today), query)) : []
     readonly property var usedVenues: app.venuesInUse
     readonly property var missing: Network.missingVenues(usedVenues, Network.list(anchor, "venue"))
     property alias dlgNet: netPopup
@@ -79,6 +87,7 @@ Item {
                 Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "media" ? Fq.t("Search press: name, outlet, city…") : nv.tab === "pool" ? Fq.t("Search artists: name, sound, city…") : nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
                     visible: nv.tab !== "polls" && nv.tab !== "map"; onTextChanged: nv.query = text }
                 Item { visible: nv.tab === "polls" || nv.tab === "map"; Layout.fillWidth: true }
+                Chip { objectName: "onlyMine"; visible: nv.tab !== "polls" && nv.tab !== "map"; text: Fq.t("Only mine"); on: nv.onlyMine; onClicked: nv.onlyMine = !nv.onlyMine }
                 FqButton { visible: nv.tab !== "pool"; primary: true; text: nv.tab === "map" ? Fq.t("+ Venue") : nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
                     onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" || nv.tab === "map" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
             }
@@ -99,7 +108,7 @@ Item {
                     id: bp
                     required property var modelData
                     readonly property var d: modelData.d
-                    readonly property bool mine: modelData.author === nv.me
+                    readonly property bool mine: nv.mine(modelData)
                     readonly property var answers: Network.answersOf(nv.anchor, modelData.id)
                     property bool showAll: false
                     Layout.fillWidth: true; Layout.preferredHeight: bpc.implicitHeight + 22; color: Fq.mantle; border.width: Fq.bw; border.color: Fq.line
@@ -113,7 +122,7 @@ Item {
                             FText { visible: !!bp.d.price; font.pixelSize: 14; color: Fq.acid; textFormat: Text.PlainText; text: bp.d.price || "" }
                             Link { visible: bp.mine && !bp.modelData.done; text: Fq.t("mark done"); tone: Fq.faint
                                 onClicked: { var dd = {}; for (var k in bp.d) dd[k] = bp.d[k]; dd.status = "Done"; nv.app.postNet("post", dd, bp.modelData.id, Fq.t("Saved")) } }
-                            Link { visible: bp.mine; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("post", bp.modelData, null) } }
+                            OwnLinks { mine: bp.mine; mod: nv.canMod; onEdit: netPopup.openFor("post", bp.modelData, null); onRemove: nv.askRemove(bp.modelData, bp.d.title) } }
                         FText { visible: !!bp.d.text; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; textFormat: Text.PlainText; text: bp.d.text || "" }
                         FText { visible: !!(bp.d.offer || bp.d.want); Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; color: Fq.pink; textFormat: Text.PlainText
                             text: (bp.d.offer ? Fq.t("Gives: %1", [bp.d.offer]) : "") + (bp.d.offer && bp.d.want ? "  ⇄  " : "") + (bp.d.want ? Fq.t("Would like: %1", [bp.d.want]) : "") }
@@ -123,7 +132,7 @@ Item {
                             delegate: RowLayout { required property var modelData; Layout.fillWidth: true; spacing: 8
                                 FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText; color: Fq.text
                                     text: "↳ " + (modelData.author === bp.modelData.author ? Fq.t("(poster) ") : "") + modelData.d.text }
-                                Link { visible: modelData.author === nv.me; text: Fq.t("remove"); tone: Fq.faint; onClicked: nv.app.deleteNet(modelData.id) } } }
+                                OwnLinks { mine: nv.mine(modelData); mod: nv.canMod; canEdit: false; onRemove: nv.askRemove(modelData, modelData.d.text) } } }
                         RowLayout { spacing: 14
                             Link { visible: bp.answers.length > 3 && !bp.showAll; text: Fq.t("all %1 replies", [bp.answers.length]); tone: Fq.faint; onClicked: bp.showAll = true }
                             Link { visible: !bp.modelData.done; text: Fq.t("reply"); onClicked: netPopup.openFor("answer", null, null, { post: bp.modelData.id }) } }
@@ -132,7 +141,7 @@ Item {
             }
 
             // ── artist pool and map (own files, ADR 0015) ──
-            PoolView { visible: !!nv.anchor && nv.tab === "pool"; Layout.fillWidth: true; app: nv.app; anchor: nv.anchor; me: nv.me; today: nv.today; query: nv.query; netPopup: netPopup }
+            PoolView { visible: !!nv.anchor && nv.tab === "pool"; Layout.fillWidth: true; app: nv.app; net: nv; anchor: nv.anchor; me: nv.me; today: nv.today; query: nv.query; netPopup: netPopup }
             MapView { visible: !!nv.anchor && nv.tab === "map"; Layout.fillWidth: true; app: nv.app; anchor: nv.anchor; me: nv.me; netPopup: netPopup }
 
             // ── venues ──
@@ -152,14 +161,14 @@ Item {
                         ColumnLayout { id: vcc; x: 14; y: 13; width: parent.width - 28; spacing: 3
                             RowLayout { Layout.fillWidth: true
                                 DText { Layout.fillWidth: true; elide: Text.ElideRight; text: (vc.d.name || "").toUpperCase(); size: 26 }
-                                Link { visible: vc.modelData.author === nv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("venue", vc.modelData, null) } }
+                                OwnLinks { mine: nv.mine(vc.modelData); mod: nv.canMod; onEdit: netPopup.openFor("venue", vc.modelData, null); onRemove: nv.askRemove(vc.modelData, vc.d.name) } }
                             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
                                 text: [vc.d.area || "", vc.d.capacity ? Fq.t("%1 people", [vc.d.capacity]) : "", vc.d.deal || ""].filter(function (x) { return !!x }).join(" · ") }
                             FText { visible: !!vc.d.access; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText; text: "♿ " + (vc.d.access || "") }
                             FText { visible: !!vc.d.tech; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 12; textFormat: Text.PlainText; maximumLineCount: 3; elide: Text.ElideRight; text: vc.d.tech || "" }
                             FText { visible: !!vc.d.contact; Layout.fillWidth: true; color: Fq.acid; font.pixelSize: 12; textFormat: Text.PlainText; text: vc.d.contact || "" }
                             RowLayout { spacing: 14
-                                Link { text: Fq.t("map ↗"); onClicked: Qt.openUrlExternally("https://www.openstreetmap.org/search?query=" + encodeURIComponent((vc.d.name || "") + ", " + (vc.d.area || "Lisboa"))) }
+                                Link { text: Fq.t("map ↗"); onClicked: Fq.openLink("https://www.openstreetmap.org/search?query=" + encodeURIComponent((vc.d.name || "") + ", " + (vc.d.area || "Lisboa"))) }
                                 Link { visible: nv.usedVenues.some(function (u) { return u.toLowerCase() === (vc.d.name || "").toLowerCase() }); text: Fq.t("show events")
                                     onClicked: nv.app.showCalendar("board") } }
                         }
@@ -175,7 +184,7 @@ Item {
                     id: gr
                     required property var modelData
                     readonly property var d: modelData.d
-                    readonly property bool mine: modelData.author === nv.me
+                    readonly property bool mine: nv.mine(modelData)
                     readonly property var reqs: Network.borrowsOf(nv.anchor, modelData.id)
                     readonly property bool out: Network.outOn(nv.anchor, modelData.id, nv.today)
                     Layout.fillWidth: true; Layout.preferredHeight: grc.implicitHeight + 22; color: Fq.mantle; border.width: Fq.bw; border.color: Fq.line
@@ -183,7 +192,7 @@ Item {
                         RowLayout { Layout.fillWidth: true; spacing: 10
                             FText { Layout.fillWidth: true; font.pixelSize: 15; font.bold: true; textFormat: Text.PlainText; text: (gr.d.qty > 1 ? gr.d.qty + " × " : "") + (gr.d.item || "") }
                             Badge { text: gr.out ? Fq.t("out today") : Fq.t("available today"); tone: gr.out ? Fq.warn : Fq.lime }
-                            Link { visible: gr.mine; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("gear", gr.modelData, null) }
+                            OwnLinks { mine: gr.mine; mod: nv.canMod; onEdit: netPopup.openFor("gear", gr.modelData, null); onRemove: nv.askRemove(gr.modelData, gr.d.item) }
                             Link { visible: !gr.mine; text: Fq.t("ask to borrow"); onClicked: netPopup.openFor("borrow", null, null, { gear: gr.modelData.id }) } }
                         FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
                             text: [Fq.t("lent by %1", [gr.d.owner || "—"]), gr.d.contact || "", gr.d.notes || ""].filter(function (x) { return !!x }).join(" · ") }
@@ -218,7 +227,7 @@ Item {
                         ColumnLayout { id: ccc; x: 14; y: 11; width: parent.width - 28; spacing: 4
                             RowLayout { Layout.fillWidth: true
                                 FText { Layout.fillWidth: true; font.pixelSize: 15; font.bold: true; textFormat: Text.PlainText; text: cc.d.name || "" }
-                                Link { visible: cc.modelData.author === nv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("crew", cc.modelData, null) } }
+                                OwnLinks { mine: nv.mine(cc.modelData); mod: nv.canMod; onEdit: netPopup.openFor("crew", cc.modelData, null); onRemove: nv.askRemove(cc.modelData, cc.d.name) } }
                             Flow { Layout.fillWidth: true; spacing: 4
                                 Repeater { model: cc.d.skills || []
                                     delegate: Badge { required property var modelData; text: Fq.t(modelData); tone: Fq.acid } } }
@@ -249,7 +258,7 @@ Item {
                         ColumnLayout { id: mcc; x: 14; y: 11; width: parent.width - 28; spacing: 4
                             RowLayout { Layout.fillWidth: true
                                 FText { Layout.fillWidth: true; font.pixelSize: 15; font.bold: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: mc.d.name || "" }
-                                Link { visible: mc.modelData.author === nv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: netPopup.openFor("media", mc.modelData, null) } }
+                                OwnLinks { mine: nv.mine(mc.modelData); mod: nv.canMod; onEdit: netPopup.openFor("media", mc.modelData, null); onRemove: nv.askRemove(mc.modelData, mc.d.name) } }
                             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
                                 text: [mc.d.role ? Fq.t(mc.d.role) : "", mc.d.outlet || "", mc.d.city || "", mc.d.lang || ""].filter(function (x) { return !!x }).join(" · ") }
                             Flow { Layout.fillWidth: true; spacing: 4
@@ -274,4 +283,5 @@ Item {
         }
     }
     NetPopup { id: netPopup; app: nv.app }
+    ConfirmPopup { id: confirm }
 }

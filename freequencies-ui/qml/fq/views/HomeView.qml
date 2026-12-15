@@ -87,7 +87,7 @@ Rectangle {
                             Rectangle { x: 8; y: 18; width: 6; height: 6; color: hv.toneColor(at.modelData.tone) }
                             MouseArea { id: atMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (at.modelData.link) Qt.openUrlExternally(at.modelData.link)
+                                    if (at.modelData.link) Fq.openLink(at.modelData.link)
                                     else if (at.modelData.prod) hv.app.openProduction(at.modelData.occ)
                                     else hv.app.openOccurrence(at.modelData.occ)
                                 } }

@@ -17,11 +17,17 @@ function stale(d, today) {
     var u = Ext.str(d && d.updated); if (!/^\d{4}-\d{2}-\d{2}$/.test(u)) return true
     return u < (+t[1] - 1) + t[2]
 }
+// Older entries may carry options that were renamed (network.js POOL_SELF_OLD): read them as now.
+function withSelf(x) {
+    if (!x || !x.d || !Array.isArray(x.d.self)) return x
+    var d = {}; for (var k in x.d) d[k] = x.d[k]; d.self = Network.poolSelf(x.d.self)
+    return { id: x.id, author: x.author, d: d }
+}
 function has(list, x) { return Array.isArray(list) && list.indexOf(x) >= 0 }
 // filters: { does, open, self, gigs, shortlist: { id: true } | null, q }
 function entries(anchor, filters, today) {
     var fl = filters || {}
-    var xs = Network.list(anchor, "pool").filter(function (x) {
+    var xs = Network.list(anchor, "pool").map(withSelf).filter(function (x) {
         return Ext.str(x.d.name) && Array.isArray(x.d.consent) && x.d.consent.length > 0
     }).filter(function (x) {
         return (!fl.does || has(x.d.does, fl.does)) && (!fl.open || has(x.d.open, fl.open)) && (!fl.self || has(x.d.self, fl.self))
@@ -53,9 +59,9 @@ var GUIDE = [
     "Have a safer-space policy and someone on the night who owns it.",
     "Use only what people chose to share here. Never guess, and never announce anyone by a label they didn't ask for."
 ]
-// Wider networks to look at (public, international databases and pledges).
+// Wider networks to look at (public, international databases and pledges). Checked live 2026-12-15.
 var ELSEWHERE = [
-    { l: "female:pressure (women, trans and non-binary artists in electronic music)", u: "https://femalepressure.net" },
-    { l: "Keychange (gender-balance pledge for festivals and venues)", u: "https://www.keychange.eu" },
-    { l: "shesaid.so (women and gender minorities in music)", u: "https://www.shesaid.so" }
+    { l: "female:pressure (women, trans and non-binary artists in electronic music)", u: "https://femalepressure.net/fempress.html" },
+    { l: "Keychange (gender-balance pledge for festivals and venues)", u: "https://www.keychange.eu/the-pledge" },
+    { l: "shesaid.so (women and gender minorities in music)", u: "https://shesaid.so/about" }
 ]

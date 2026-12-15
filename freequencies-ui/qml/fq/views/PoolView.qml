@@ -8,10 +8,12 @@ import QtCore
 import ".."
 import "../lib/network.js" as Network
 import "../lib/pool.js" as Pool
+import "../lib/mine.js" as Mine
 
 ColumnLayout {
     id: pv
     property var app
+    property var net                       // NetworkView: mine(), onlyMine, canMod, askRemove() (ADR 0019)
     property var anchor
     property string me: ""
     property string today: ""
@@ -29,8 +31,11 @@ ColumnLayout {
     function toggleShort(id) { var s = {}; for (var k in pv.shortlist) s[k] = true; if (s[id]) delete s[id]; else s[id] = true; pv.shortlist = s; shortStore.ids = JSON.stringify(s) }
     readonly property var all: anchor ? Pool.entries(anchor, {}, today) : []
     readonly property var facets: Pool.facets(all)
-    readonly property var list: anchor ? Pool.entries(anchor, { does: does, open: open_, self: self_, gigs: gigs, q: query, shortlist: onlyShort ? shortlist : null }, today) : []
-    readonly property var myEntry: anchor ? Pool.mine(anchor, me) : null
+    readonly property var list: anchor ? Pool.entries(anchor, { does: does, open: open_, self: self_, gigs: gigs, q: query, shortlist: onlyShort ? shortlist : null }, today)
+                                          .filter(function (x) { return !pv.net || !pv.net.onlyMine || pv.net.mine(x) }) : []
+    readonly property var mineAll: pv.net ? pv.all.filter(function (x) { return pv.net.mine(x) }) : []
+    readonly property var myEntry: mineAll.length ? mineAll[0] : (anchor ? Pool.mine(anchor, me) : null)
+    readonly property var dupes: Mine.dupes(pv.all, function (x) { return x.d.name })
     readonly property int nShort: Object.keys(shortlist).length
     spacing: 10
 
@@ -46,13 +51,15 @@ ColumnLayout {
                     onClicked: pv.netPopup.openFor("pool", pv.myEntry, null, { updated: pv.today }) } }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
                 text: Fq.t("For promoters who want a more varied line-up and don't know where to start. Artists add themselves, say what they want to share, and can change or leave at any time. Only Lisboa members see it; it never goes into public copies.") }
+            FText { visible: pv.mineAll.length > 1; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 12
+                text: Fq.t("You added %1 entries here. Keep one: use “remove” on the others (tick “Only mine” to see just yours).", [pv.mineAll.length]) }
             Link { text: pv.guideOpen ? Fq.t("Where to start ▴") : Fq.t("Where to start ▾"); onClicked: pv.guideOpen = !pv.guideOpen }
             ColumnLayout { visible: pv.guideOpen; Layout.fillWidth: true; spacing: 4
                 Repeater { model: Pool.GUIDE
                     delegate: FText { required property var modelData; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; text: "— " + Fq.t(modelData) } }
                 FText { Layout.topMargin: 6; color: Fq.faint; font.pixelSize: 12; text: Fq.t("Wider networks") }
                 Repeater { model: Pool.ELSEWHERE
-                    delegate: Link { required property var modelData; text: Fq.t(modelData.l) + " ↗"; onClicked: Qt.openUrlExternally(modelData.u) } } }
+                    delegate: Link { required property var modelData; text: Fq.t(modelData.l) + " ↗"; onClicked: Fq.openLink(modelData.u) } } }
         }
     }
 
@@ -112,13 +119,16 @@ ColumnLayout {
                         text: Fq.t("Open to: %1", [(pc.d.open || []).map(function (x) { return Fq.t(x) }).join(", ")]) }
                     FText { visible: !!pc.d.access; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText; text: Fq.t("Access: %1", [pc.d.access || ""]) }
                     FText { visible: !!pc.d.fee; Layout.fillWidth: true; color: Fq.acid; font.pixelSize: 12; textFormat: Text.PlainText; text: Fq.t("Fee: %1", [pc.d.fee || ""]) }
+                    FText { visible: !!pv.dupes[pc.modelData.id]; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 11
+                        text: Fq.t("Same name as another entry: maybe added twice.") }
                     FText { visible: pc.modelData.stale; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11; text: Fq.t("not updated in a year") }
                     RowLayout { Layout.fillWidth: true; spacing: 14
                         Link { visible: !!pc.d.contact; text: Fq.t("copy contact"); onClicked: pv.app.copyText(pc.d.contact) }
-                        Link { visible: /^https?:\/\//.test(pc.d.links || ""); text: Fq.t("listen ↗"); onClicked: Qt.openUrlExternally(pc.d.links) }
+                        Link { visible: /^https?:\/\//.test(pc.d.links || ""); text: Fq.t("listen ↗"); onClicked: Fq.openLink(pc.d.links) }
                         FText { visible: !!pc.d.links && !/^https?:\/\//.test(pc.d.links || ""); color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText; text: pc.d.links || "" }
                         Item { Layout.fillWidth: true }
-                        Link { visible: pc.modelData.author === pv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: pv.netPopup.openFor("pool", pc.modelData, null, { updated: pv.today }) } }
+                        OwnLinks { mine: !!pv.net && pv.net.mine(pc.modelData); mod: !!pv.net && pv.net.canMod
+                            onEdit: pv.netPopup.openFor("pool", pc.modelData, null, { updated: pv.today }); onRemove: pv.net.askRemove(pc.modelData, pc.d.name) } }
                 }
             }
         }

@@ -48,6 +48,7 @@ import "fq/lib/clashes.js" as Clashes
 import "fq/lib/weather.js" as Weather
 import "fq/lib/alerts.js" as Alerts
 import "fq/lib/invites.js" as Invites
+import "fq/lib/mine.js" as Mine
 import "templates.js" as Tpl
 
 Item {
@@ -271,6 +272,7 @@ Item {
         root.loadWeatherCache()
         root.loadListingsCache()
         root.ready = root.hasBridge()
+        Fq.opener = root.openLink
         if (root.ready) {
             root.checkCoreVersion()
             root.checkFqCore()
@@ -638,6 +640,24 @@ Item {
     function vote(ev, pollId, choice) { root.putLatest(ev, "vote", { poll: pollId, choice: choice }, Fq.t("Voted"), function (d) { return d.poll === pollId }) }
     // My address on a calendar (who "me" is for votes and ownership).
     function meOn(ev) { var c = ev ? (root.calById(ev.calendarId) || null) : null; return c ? (c.authorAddr || "") : "" }
+    // ── your own entries (ADR 0019): everything you added carries your address as its author, so
+    // you can change or remove it yourself; organisers (editors) can also remove duplicates and spam.
+    function myAddrsOn(ev) {
+        var c = ev ? (root.calById(ev.calendarId) || null) : null
+        var a = [c ? (c.authorAddr || "") : "", c ? (root.calAddr[c.id] || "") : "", c ? root.addrFor(c) : "", root.myIdentity]
+        return a.filter(function (x) { return !!x })
+    }
+    function isMineOn(ev, author) { return Mine.isMine(author, root.myAddrsOn(ev)) }
+    function canModerate(ev) { return !!ev && root.isEditorOf(root.calById(ev.calendarId)) }
+    function lookalikesOf(night) { return night ? Mine.lookalikes(night, root.freqNights) : [] }
+    function selectNight(ev) { if (ev) root.selectedNight = { id: ev.id, seriesId: ev.seriesId || ev.id, occ: ev.startTime, calendarId: ev.calendarId, startTime: ev.startTime, endTime: ev.endTime } }
+    function askDeleteNight(occ) {
+        var ev = occ; if (occ && occ.seriesId) { var m = root.eventById(occ.seriesId); if (m) ev = m }
+        if (!ev) return
+        if (!root.canEditEvent(root.calById(ev.calendarId), ev)) { root.notify(Fq.t("Only the person who added this event, or an editor of its calendar, can delete it."), true); return }
+        root.editingEvent = ev; root.editingOcc = null
+        deleteEventPopup.open()
+    }
 
     // ── Alerts (fq/lib/alerts.js, ADR 0015): what changed for me since I last looked, worked out on
     // this computer after each refresh; shown under the bell and, with freequencies_core 0.4.0+, as
@@ -677,6 +697,21 @@ Item {
     function openAlert(x) {
         if (x.night) { var ev = root.eventById(x.night); if (ev) root.openOccurrence(ev) }
         else if (x.tab) { root.section = "network"; networkView.tab = x.tab }
+    }
+    readonly property bool canOpenLinks: root.fqCoreVer !== "" && !root.verLt(root.fqCoreVer, "0.5.0")
+    // Open a web link (ADR 0019). Basecamp's views can't reliably reach the browser, so ask
+    // freequencies_core (0.5.0+); with an older core, try Qt and also copy the link so it's never lost.
+    function openLink(u) {
+        var url = String(u || "").trim()
+        if (!/^https?:\/\//i.test(url)) { if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(url)) url = "https://" + url; else { root.copyText(url, Fq.t("Not a web link. Copied it instead.")); return } }
+        try { url = encodeURI(decodeURI(url)) } catch (e) { url = encodeURI(url) }
+        var fallback = function () {
+            var ok = false
+            try { ok = Qt.openUrlExternally(url) } catch (e) { ok = false }
+            root.copyText(url, ok ? Fq.t("Opening in your browser. The link is also copied, in case it doesn't open.") : Fq.t("Couldn't open the browser from here. Link copied: paste it in your browser."))
+        }
+        if (!root.canOpenLinks) { fallback(); return }
+        root.callVia("freequencies_core", "openLink", [url], function (r) { var res = root.j(r, {}); if (!(res && res.ok)) fallback() })
     }
     function checkFqCore() { root.callVia("freequencies_core", "coreVersion", [], function (r) { root.fqCoreVer = root.unq(r) }) }
 
@@ -2669,7 +2704,16 @@ Item {
     }
     function deleteEvent() { if (editingEvent) deleteEventPopup.open() }   // confirm first (destructive)
     function doDeleteEvent() {
-        if (editingEvent) root.coreAsync("deleteEvent", [editingEvent.id], function () { root.refresh() })
+        var ev = editingEvent
+        if (ev) {
+            if (root.selectedNight && (root.selectedNight.seriesId || root.selectedNight.id) === ev.id) root.selectedNight = null
+            root.coreAsync("deleteEvent", [ev.id], function (r) {
+                var res = root.j(r, null)
+                if (res && res.ok === false) root.notify(Fq.t("Couldn't delete it") + (res.error ? ": " + res.error : ""), true)
+                else root.notify(Fq.t("Deleted “%1”", [ev.title || Fq.t("(untitled)")]))
+                root.refresh()
+            })
+        }
         deleteEventPopup.close(); eventPopup.close(); refresh()
     }
 

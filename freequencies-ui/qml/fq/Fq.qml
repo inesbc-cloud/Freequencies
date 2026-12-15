@@ -97,6 +97,10 @@ QtObject {
         if (args) for (var i = 0; i < args.length; i++) out = out.split("%" + (i + 1)).join(String(args[i]))
         return out
     }
+    // Web links (ADR 0019): Basecamp views can't always open the browser themselves, so the view
+    // sets `opener` to a function that asks freequencies_core (0.5.0+) and falls back to Qt + copy.
+    property var opener: null
+    function openLink(u) { var x = String(u || "").trim(); if (!x) return; if (opener) opener(x); else Fq.openLink(x) }
     // Dates and times with weekday / month names in the chosen language.
     readonly property var loc: Qt.locale(lang === "pt" ? "pt_PT" : "en_GB")
     function fmtDate(d, f) { var x = d instanceof Date ? d : new Date(d); return lang === "pt" ? x.toLocaleDateString(loc, f) : Qt.formatDate(x, f) }
