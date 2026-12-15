@@ -18,3 +18,4 @@
 | [0014](0014-type-and-lines.md) | Type and lines: three bundled faces, two line weights, one spacing scale | proposed |
 | [0015](0015-artist-pool-map-alerts.md) | Inclusive artist pool, venue map, alerts and desktop notifications | proposed |
 | [0016](0016-promo-assets-and-campaigns.md) | Promo: an asset creator and a campaign planner | proposed |
+| [0017](0017-invite-only-joining.md) | Joining a collective by invite only | proposed |

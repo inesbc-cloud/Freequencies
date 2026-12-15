@@ -42,6 +42,16 @@ Rectangle {
                 Item { Layout.fillWidth: true }
             }
 
+            // a fresh install: Freequencies is invite-only (ADR 0017)
+            Rectangle {
+                visible: hv.app.freqCals.length === 0
+                Layout.fillWidth: true; implicitHeight: wl.implicitHeight + 32; color: Fq.mantle; border.width: 1; border.color: Fq.lime
+                RowLayout { id: wl; x: 16; width: parent.width - 32; anchors.verticalCenter: parent.verticalCenter; spacing: 12
+                    FText { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 13
+                        text: Fq.t("Freequencies is invite-only. Got an invite from your collective? Paste it here.") }
+                    FqButton { text: Fq.t("Join with an invite"); primary: true; onClicked: hv.app.dlgJoin.open() } }
+            }
+
             // numbers
             GridLayout {
                 Layout.fillWidth: true; columns: Math.max(2, Math.min(4, Math.floor(col.width / 220))); columnSpacing: -1; rowSpacing: -1
