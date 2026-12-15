@@ -642,13 +642,14 @@ Item {
     function meOn(ev) { var c = ev ? (root.calById(ev.calendarId) || null) : null; return c ? (c.authorAddr || "") : "" }
     // ── your own entries (ADR 0019): everything you added carries your address as its author, so
     // you can change or remove it yourself; organisers (editors) can also remove duplicates and spam.
+    function calOfEv(ev) { return ev ? (root.calById(ev.calendarId) || (root.fundingCal && root.fundingCal.id === ev.calendarId ? root.fundingCal : null)) : null }
     function myAddrsOn(ev) {
-        var c = ev ? (root.calById(ev.calendarId) || null) : null
+        var c = root.calOfEv(ev)
         var a = [c ? (c.authorAddr || "") : "", c ? (root.calAddr[c.id] || "") : "", c ? root.addrFor(c) : "", root.myIdentity]
         return a.filter(function (x) { return !!x })
     }
     function isMineOn(ev, author) { return Mine.isMine(author, root.myAddrsOn(ev)) }
-    function canModerate(ev) { return !!ev && root.isEditorOf(root.calById(ev.calendarId)) }
+    function canModerate(ev) { return !!ev && root.isEditorOf(root.calOfEv(ev)) }
     function lookalikesOf(night) { return night ? Mine.lookalikes(night, root.freqNights) : [] }
     function selectNight(ev) { if (ev) root.selectedNight = { id: ev.id, seriesId: ev.seriesId || ev.id, occ: ev.startTime, calendarId: ev.calendarId, startTime: ev.startTime, endTime: ev.endTime } }
     function askDeleteNight(occ) {

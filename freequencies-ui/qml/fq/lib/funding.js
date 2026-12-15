@@ -127,3 +127,23 @@ function docAvailable(anchor, cid) {
     for (var i = 0; i < a.length; i++) if (a[i] && a[i].storageCid === cid) return true
     return false
 }
+
+// Suggestions to start the links list (ADR 0020). Never shown as entries by themselves: the person
+// presses "+ add", checks the form, and the link is saved as theirs, so they (and only they) can
+// change or remove it, like anything else in the library. Addresses checked live 2026-12-15.
+var SUGGESTED = [
+    { name: "RAAML: Câmara Municipal de Lisboa, apoios à cultura", url: "https://informacoeseservicos.lisboa.pt/fileadmin/informacoes_servicos/pedidos/apoio_institucional/Guia_Pratico_raaml_AGOSTO2025.pdf",
+      area: "Culture", deadline: "2027-07-31",
+      notes: "Guia prático do RAAML. Inscrição na BDAA e pedido \"Atribuição de apoio - cultura\" na Loja Lisboa Online (lojalisboa.pt). Apoio financeiro: até 31 de julho do ano anterior. Apoio não financeiro abaixo de 10 mil €: a qualquer momento, idealmente 45 dias úteis antes." },
+    { name: "DGArtes: Apoio às Artes (projetos e sustentado)", url: "https://www.dgartes.gov.pt/pt/atividades/apoio_as_artes", area: "Arts",
+      notes: "Programa de Apoio a Projetos (criação, edição, programação, internacionalização) e Apoio Sustentado. As datas de cada ano saem na Declaração Anual da DGArtes." },
+    { name: "Fundação GDA: criação e produção", url: "https://www.fundacaogda.pt/criacao-e-producao/", area: "Music",
+      notes: "Para artistas intérpretes: circulação de espetáculos, edição fonográfica de intérprete, MODE. Também showcases internacionais na área Internacionalização." },
+    { name: "SPA: Fundo Cultural", url: "https://www.spautores.pt/wp-content/uploads/2024/01/REGULAMENTO-FUNDO-CULTURAL-SPA-2024.pdf", area: "Music",
+      notes: "Regulamento do Fundo Cultural da Sociedade Portuguesa de Autores. Para membros da SPA (cooperadores e beneficiários). Confirma as janelas de candidatura no regulamento." }
+]
+// The suggestions not in the library yet (same address).
+function suggestionsFor(anchor) {
+    var have = {}; Ext.itemsOf(anchor, "fund-link").forEach(function (x) { have[Ext.str(x.d.url).replace(/\/+$/, "")] = true })
+    return SUGGESTED.filter(function (s) { return !have[s.url.replace(/\/+$/, "")] })
+}

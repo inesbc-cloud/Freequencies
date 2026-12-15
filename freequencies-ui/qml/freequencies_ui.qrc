@@ -20,6 +20,7 @@
         <file>fq/Chip.qml</file>
         <file>fq/Badge.qml</file>
         <file>fq/Link.qml</file>
+        <file>fq/OwnLinks.qml</file>
         <file>fq/NightPanel.qml</file>
         <file>fq/sections/QuickFields.qml</file>
         <file>fq/sections/NotesSection.qml</file>
@@ -106,6 +107,7 @@
         <file>fq/NavTab.qml</file>
         <file>fq/lib/network.js</file>
         <file>fq/popups/NetPopup.qml</file>
+        <file>fq/popups/ConfirmPopup.qml</file>
         <file>fq/sections/AvailCard.qml</file>
         <file>fq/sections/WeatherSection.qml</file>
         <file>fq/sections/PollCard.qml</file>
@@ -117,7 +119,9 @@
         <file>fq/views/ResourcesView.qml</file>
         <file>fq/popups/InspectionPopup.qml</file>
         <file>fq/popups/HelpPopup.qml</file>
+        <file>fq/lib/i18n.js</file>
         <file>fq/lib/pool.js</file>
+        <file>fq/lib/mine.js</file>
         <file>fq/lib/map.js</file>
         <file>fq/lib/alerts.js</file>
         <file>fq/views/PoolView.qml</file>
