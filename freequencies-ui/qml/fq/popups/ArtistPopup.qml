@@ -1,10 +1,13 @@
-// Add or change a booking (#10): pick from Kith (or type a name), status, set time, fee.
+// Add or change a booking (#10): search Kith and the Artist pool (or type a name), status, set time,
+// fee; the deal and its tax open from here (ADR 0018). Nothing is listed until you type: Kith holds
+// every contact in every book, not only artists, so an unfiltered list showed strangers on top.
 import QtQuick
 import QtQuick.Layouts
 import ".."
 import "../.."
 import "../lib/lineup.js" as Lineup
 import "../lib/ext.js" as Ext
+import "../lib/pool.js" as Pool
 
 Win {
     id: ap
@@ -20,11 +23,19 @@ Win {
     property bool fLocal: false
     property bool fWnb: false
     property bool fFirst: false
+    readonly property string q: query.trim().toLowerCase()
     readonly property var matches: {
-        var q = query.trim().toLowerCase(), out = [], ks = app ? app.kithArtists : []
-        for (var i = 0; i < ks.length && out.length < 12; i++) if (!q || ks[i].name.toLowerCase().indexOf(q) >= 0) out.push(ks[i])
+        var out = [], ks = app ? app.kithArtists : []
+        if (!q) return out
+        for (var i = 0; i < ks.length && out.length < 12; i++) if (ks[i].name.toLowerCase().indexOf(q) >= 0) out.push(ks[i])
         return out
     }
+    readonly property var poolMatches: {
+        if (!q || !app || !app.networkAnchor) return []
+        var taken = {}; matches.forEach(function (m) { taken[m.name.toLowerCase()] = true })
+        return Pool.entries(app.networkAnchor, { q: q }, "").filter(function (x) { return !taken[String(x.d.name).toLowerCase()] }).slice(0, 8)
+    }
+    property alias dlgDeal: dealPopup
     function openFor(b) {
         var cal = app.calById(night.calendarId)
         id_ = b ? b.id : ""; contact = b ? b.contact : ""; book = b ? b.book : ""; status = b ? b.status : "asked"
@@ -39,6 +50,11 @@ Win {
         open()
         app.loadKith()
     }
+    // the booking as it stands in the form (the deal calculator starts from its fee)
+    function booking() {
+        var feeT = feeIn.text.trim().replace(",", "."), fee = feeT === "" ? null : Number(feeT)
+        return { id: id_, name: nameIn.text.trim(), fee: isFinite(fee) ? fee : null, currency: curIn.text.trim().toUpperCase() || "EUR" }
+    }
     function save() {
         var name = nameIn.text.trim()
         if (!name) { app.notify(Fq.t("Pick an artist or type a name."), true); return }
@@ -48,16 +64,28 @@ Win {
         app.postItem(night, Ext.item("artist", night.id, data, id_), id_ ? Fq.t("Booking updated") : Fq.t("Added ") + name, function (ok) { if (ok) ap.close() })
     }
 
-    Label_ { text: Fq.t("FROM KITH") }
-    Field { id: search; Layout.fillWidth: true; placeholderText: ap.app && ap.app.kithState === "missing" ? Fq.t("Kith isn't installed: type the name below") : Fq.t("Search your Kith books…")
+    Label_ { text: Fq.t("FIND AN ARTIST") }
+    Field { id: search; objectName: "artistSearch"; Layout.fillWidth: true
+            placeholderText: Fq.t("Search your Kith contacts and the Artist pool…")
             onTextChanged: ap.query = text }
+    FText { visible: ap.q === ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 12
+        text: ap.app && ap.app.kithState === "missing" ? Fq.t("Kith isn't installed: search the Artist pool, or type the name below.") : Fq.t("Type a name to search.") }
+    FText { visible: ap.q !== "" && ap.matches.length === 0 && ap.poolMatches.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 12
+        text: Fq.t("No one found: type the name below.") }
+    Label_ { visible: ap.matches.length > 0; text: Fq.t("YOUR KITH CONTACTS"); color: Fq.faint }
     Flow {
-        Layout.fillWidth: true; spacing: 6
+        visible: ap.matches.length > 0; Layout.fillWidth: true; spacing: 6
         Repeater { model: ap.matches
             delegate: Chip { required property var modelData; text: modelData.name; on: ap.contact === modelData.id
                 onClicked: { ap.contact = modelData.id; ap.book = modelData.bookId; nameIn.text = modelData.name } } }
     }
-    FText { visible: !!ap.app && ap.app.kithState === "none"; text: Fq.t("No Kith books yet."); color: Fq.faint; font.pixelSize: 12 }
+    Label_ { visible: ap.poolMatches.length > 0; text: Fq.t("ARTIST POOL"); color: Fq.faint }
+    Flow {
+        visible: ap.poolMatches.length > 0; Layout.fillWidth: true; spacing: 6
+        Repeater { model: ap.poolMatches
+            delegate: Chip { required property var modelData; text: modelData.d.name; accent: Fq.acid; on: ap.contact === "" && nameIn.text === modelData.d.name
+                onClicked: { ap.contact = ""; ap.book = ""; nameIn.text = modelData.d.name } } }
+    }
     Label_ { text: Fq.t("NAME") }
     Field { id: nameIn; Layout.fillWidth: true; placeholderText: Fq.t("Artist or act"); onTextEdited: ap.contact = "" }
     Label_ { text: Fq.t("STATUS") }
@@ -80,9 +108,11 @@ Win {
         text: Fq.t("Only counted, never shown by name: Reports adds them up for applications. Ask the artist first.") }
     RowLayout {
         Layout.fillWidth: true; Layout.topMargin: 8; spacing: 8
+        FqButton { objectName: "dealButton"; visible: ap.id_ !== ""; text: Fq.t("Deal & tax"); onClicked: dealPopup.openFor(ap.night, ap.booking()) }
         FqButton { visible: ap.canRemove; text: Fq.t("Remove"); onClicked: ap.app.deleteItem(ap.night, ap.id_, Fq.t("Removed from the line-up"), function (ok) { if (ok) ap.close() }) }
         Item { Layout.fillWidth: true }
         FqButton { text: Fq.t("Cancel"); onClicked: ap.close() }
         FqButton { text: ap.id_ ? Fq.t("Save") : Fq.t("Add"); primary: true; enabled: !ap.app || !ap.app.extBusy; onClicked: ap.save() }
     }
+    DealPopup { id: dealPopup; app: ap.app; onUseFee: function (amount) { feeIn.text = String(amount) } }
 }

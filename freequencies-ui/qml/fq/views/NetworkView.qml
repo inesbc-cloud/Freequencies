@@ -1,6 +1,7 @@
 // Network: what collectives share with each other in Lisboa — a community board (looking for,
 // offering, selling, buying, swaps), a venue directory, a gear library, a crew pool, and polls
 // (quick votes and "when can you?"), an artist pool and a map (ADR 0015). One place, one search box.
+// Six tabs since ADR 0018: Notice board · People (artists | crew) · Venues (list | map) · Gear · Press · Polls.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -16,6 +17,7 @@ Item {
     objectName: "networkView"
     property var app
     property string tab: "board"             // board | pool | venues | map | gear | crew | media | polls
+    readonly property string group: tab === "pool" || tab === "crew" ? "people" : tab === "map" ? "venues" : tab
     property string beat: ""
     property string postType: ""
     property string postTopic: ""
@@ -47,8 +49,15 @@ Item {
                 Layout.fillWidth: true; spacing: 10
                 DText { text: Fq.t("NETWORK"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
-                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "pool", l: "Artist pool" }, { k: "venues", l: "Venues" }, { k: "map", l: "Map" }, { k: "gear", l: "Gear" }, { k: "crew", l: "Crew pool" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }]
-                    delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: nv.tab === modelData.k; onClicked: { nv.tab = modelData.k; nv.query = ""; search.text = "" } } }
+                // six tabs (ADR 0018): People = artist pool + crew pool, Venues = list + map
+                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "people", l: "People", first: "pool" }, { k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }]
+                    delegate: Chip { required property var modelData; objectName: "netTab_" + modelData.k; text: Fq.t(modelData.l); on: nv.group === modelData.k
+                        onClicked: { if (nv.group !== modelData.k) nv.tab = modelData.first || modelData.k; nv.query = ""; search.text = "" } } }
+            }
+            Flow {
+                visible: !!nv.anchor && (nv.group === "people" || nv.group === "venues"); Layout.fillWidth: true; spacing: 6
+                Repeater { model: nv.group === "people" ? [{ k: "pool", l: "Artists" }, { k: "crew", l: "Crew" }] : [{ k: "venues", l: "List" }, { k: "map", l: "Map" }]
+                    delegate: Chip { required property var modelData; text: Fq.t(modelData.l); accent: Fq.acid; on: nv.tab === modelData.k; onClicked: nv.tab = modelData.k } }
             }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
                 text: Fq.t("Shared between every collective in the Lisboa calendar: a board for finding bandmates, selling gear and swapping skills; venues you know, gear you can lend, people who can work a shift.") }
@@ -70,7 +79,6 @@ Item {
                 Field { id: search; Layout.fillWidth: true; placeholderText: nv.tab === "media" ? Fq.t("Search press: name, outlet, city…") : nv.tab === "pool" ? Fq.t("Search artists: name, sound, city…") : nv.tab === "board" ? Fq.t("Search the board: synth, drummer, decor…") : nv.tab === "venues" ? Fq.t("Search venues: name, area, gear…") : nv.tab === "gear" ? Fq.t("Search gear…") : nv.tab === "crew" ? Fq.t("Search people…") : Fq.t("Search…")
                     visible: nv.tab !== "polls" && nv.tab !== "map"; onTextChanged: nv.query = text }
                 Item { visible: nv.tab === "polls" || nv.tab === "map"; Layout.fillWidth: true }
-                FqButton { visible: nv.tab === "polls"; text: Fq.t("+ When can you?"); onClicked: netPopup.openFor("avail", null, null) }
                 FqButton { visible: nv.tab !== "pool"; primary: true; text: nv.tab === "map" ? Fq.t("+ Venue") : nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
                     onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" || nv.tab === "map" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
             }
@@ -153,7 +161,7 @@ Item {
                             RowLayout { spacing: 14
                                 Link { text: Fq.t("map ↗"); onClicked: Qt.openUrlExternally("https://www.openstreetmap.org/search?query=" + encodeURIComponent((vc.d.name || "") + ", " + (vc.d.area || "Lisboa"))) }
                                 Link { visible: nv.usedVenues.some(function (u) { return u.toLowerCase() === (vc.d.name || "").toLowerCase() }); text: Fq.t("show events")
-                                    onClicked: nv.app.showCalendar("timeline") } }
+                                    onClicked: nv.app.showCalendar("board") } }
                         }
                     }
                 }

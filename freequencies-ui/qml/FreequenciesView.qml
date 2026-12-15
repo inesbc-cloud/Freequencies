@@ -697,11 +697,12 @@ Item {
     function openResources(tab, part) { root.section = "resources"; resourcesView.tab = tab || "legal"; if (part) resourcesView.part = part }
 
     // Deal calculator → budget lines (fq/lib/deal.js)
-    function addDealToBudget(night, d, fill) {
+    function addDealToBudget(night, d, fill, artistName) {
         var lines = Deal.budgetLines(d, fill, "")
         var left = lines.length
         for (var i = 0; i < lines.length; i++) {
-            var l = lines[i], it = Ext.item("budget", night.id, { label: Fq.t(l.label), amount: l.amount, currency: "EUR", dir: l.dir }, "budget:" + Ext.rnd())
+            var l = lines[i], label = (artistName && (i === 0 || l.label === "IVA on the fee") ? artistName + " · " : "") + Fq.t(l.label)
+            var it = Ext.item("budget", night.id, { label: label, amount: l.amount, currency: "EUR", dir: l.dir }, "budget:" + Ext.rnd())
             root.coreAsync("postExt", [night.calendarId, JSON.stringify(it)], function () { if (--left === 0) { root.notify(Fq.t("Added to the budget")); root.refresh() } })
         }
     }
@@ -1558,11 +1559,11 @@ Item {
         id: fqHeader
         overdue: Checklist.overdueCount(root.freqNights, root.nowTick)
         // the app's sections (ADR 0012): four tabs; Events and Community have a second row
-        subTabs: root.group === "events" ? [{ k: "calendar", l: Fq.t("Calendar") }, { k: "production", l: Fq.t("Production") }, { k: "reports", l: Fq.t("Reports") }]
+        subTabs: root.group === "events" ? [{ k: "calendar", l: Fq.t("Calendar") }, { k: "reports", l: Fq.t("Reports") }]   // an event's plan opens from the event (ADR 0018)
                : root.group === "community" ? [{ k: "network", l: Fq.t("Network") }, { k: "resources", l: Fq.t("Resources") }]
                : root.group === "promo" ? [{ k: "promo", l: Fq.t("Asset creator") }, { k: "campaign", l: Fq.t("Campaign planner") }] : []
-        subCur: root.section
-        onSubPicked: function (k) { if (k === "calendar") root.showCalendar(""); else if (k === "production") root.openProduction(null); else root.section = k }
+        subCur: root.section === "production" ? "calendar" : root.section
+        onSubPicked: function (k) { if (k === "calendar") root.showCalendar(""); else root.section = k }
         onOverdueClicked: root.section = "home"
         NavTab { objectName: "tabHome"; text: Fq.t("Home"); active: root.group === "home"; onClicked: root.section = "home" }
         NavTab { objectName: "tabEvents"; text: Fq.t("Events"); active: root.group === "events"; onClicked: if (root.group !== "events") root.showCalendar("") }
@@ -1861,7 +1862,7 @@ Item {
                     Row {
                         id: modeRow; anchors.centerIn: parent; spacing: 2
                         Repeater {
-                            model: [{ m: "month", t: "Month" }, { m: "week", t: "Week" }, { m: "day", t: "Day" }, { m: "board", t: "Board" }, { m: "timeline", t: "Timeline" }]   // Freequencies: + board (#9), timeline (#23)
+                            model: [{ m: "month", t: "Month" }, { m: "week", t: "Week" }, { m: "board", t: "Board" }]   // Freequencies: + board (#9); Day and Timeline hidden (ADR 0018), their code kept
                             Rectangle {
                                 width: segT.implicitWidth + 18; height: 26; radius: 0
                                 color: root.calMode === modelData.m ? root.cBlue : "transparent"
