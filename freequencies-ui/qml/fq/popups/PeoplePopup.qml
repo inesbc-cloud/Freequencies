@@ -1,4 +1,4 @@
-// People: who's in the collective, the invites out, and a new invite (ADR 0016). Freequencies is
+// People: who's in the collective, the invites out, and a new invite (ADR 0017). Freequencies is
 // invite-only: organisers make a one-time code per person; members see who's in.
 import QtQuick
 import QtQuick.Controls

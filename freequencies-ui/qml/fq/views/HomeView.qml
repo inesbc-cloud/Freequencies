@@ -42,7 +42,7 @@ Rectangle {
                 Item { Layout.fillWidth: true }
             }
 
-            // a fresh install: Freequencies is invite-only (ADR 0016)
+            // a fresh install: Freequencies is invite-only (ADR 0017)
             Rectangle {
                 visible: hv.app.freqCals.length === 0
                 Layout.fillWidth: true; implicitHeight: wl.implicitHeight + 32; color: Fq.mantle; border.width: 1; border.color: Fq.lime

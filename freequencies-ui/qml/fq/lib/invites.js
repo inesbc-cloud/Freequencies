@@ -1,5 +1,5 @@
 .pragma library
-// Joining by invite only (ADR 0016). Pure helpers, no Qt.
+// Joining by invite only (ADR 0017). Pure helpers, no Qt.
 //
 // Scala already has one-time invite tickets (Scala ADR 0022): `createInvite(cal, role)` makes a ticket,
 // posts `member.invite`, and returns a link that carries the calendar key and the ticket key. Whoever

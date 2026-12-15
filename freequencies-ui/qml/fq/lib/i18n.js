@@ -3,7 +3,7 @@
 // English exactly as written in the screens; "%1" marks a value filled in. Keep the spirit of the
 // English, informal "tu", Lisbon usage.
 var PT = {
-// joining by invite (ADR 0016)
+// joining by invite (ADR 0017)
 "our collective on Freequencies": "o nosso coletivo no Freequencies",
 "%1 on Freequencies": "%1 no Freequencies",
 "Hi %1!": "Olá %1!",

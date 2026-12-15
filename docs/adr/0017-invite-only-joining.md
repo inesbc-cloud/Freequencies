@@ -1,4 +1,4 @@
-# 0016. Joining a collective by invite only
+# 0017. Joining a collective by invite only
 
 Status: proposed · 2026-12-15
 

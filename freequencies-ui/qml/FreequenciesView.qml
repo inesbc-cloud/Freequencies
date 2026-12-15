@@ -191,7 +191,7 @@ Item {
         return n
     }
 
-    // ── keycard authoring (scala ADR 0016) — poll the core snapshot; drive the overlay ─────────
+    // ── keycard authoring (scala ADR 0017) — poll the core snapshot; drive the overlay ─────────
     // A write on a keycard-owned calendar (or an enrol) signs asynchronously in loam via a card tap;
     // scala reports progress through keycardState(). We poll it fast and show a "hold your Keycard"
     // overlay while pending, an error on failure, and refresh on success.
@@ -222,7 +222,7 @@ Item {
     property var fundingCals: []        // calendars holding the funding library (fq/lib/funding.js)
     property var fundingEvents: []
     property var networkEvents: []      // the Network anchor event(s) in the Lisboa calendar
-    property var memberEvents: []       // the members anchor (invites + names, ADR 0016), hidden from views
+    property var memberEvents: []       // the members anchor (invites + names, ADR 0017), hidden from views
     property date viewMonth: new Date()   // any date in the shown month
     property date selectedDay: new Date()
     property string filterCalId: ""      // "" = all calendars (single-focus filter)
@@ -820,7 +820,7 @@ Item {
             if (res && res.ok && res.link) root.copyText(String(res.link)); else root.notify(Fq.t("Couldn't make a link") + (res && res.error ? ": " + res.error : "."), true)
         })
     }
-    // ── joining by invite only (ADR 0016, fq/lib/invites.js, fq/popups/PeoplePopup.qml) ──
+    // ── joining by invite only (ADR 0017, fq/lib/invites.js, fq/popups/PeoplePopup.qml) ──
     // One invite = a one-time Scala ticket in each collective calendar I manage, packed into one code;
     // its record (who it's for, by whom, expiry) sits on the members anchor so every organiser sees it.
     readonly property var membersAnchor: Invites.anchorOf(root.memberEvents, root.freqCals.map(function (c) { return c.id }))
@@ -4058,7 +4058,7 @@ Item {
         width: 420; modal: true; padding: Theme.spacing.large
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
         onOpened: { joinLink.text = ""; joinName.text = availStore.name; root.joinIdentity = ""; root.joinAppear = "ctx"; root.joinBusy = false; root.refreshHd() }
-        // A Freequencies invite code (ADR 0016) joins every calendar of the collective at once.
+        // A Freequencies invite code (ADR 0017) joins every calendar of the collective at once.
         readonly property var code: Invites.isCode(joinLink.text) ? Invites.decode(joinLink.text) : null
         readonly property bool codeExpired: !!code && code.ok && Invites.expired(code.invite, Date.now())
         onCodeChanged: if (code && code.ok) root.joinAppear = "main"   // one identity across the collective's calendars
@@ -4371,7 +4371,7 @@ Item {
         }
     }
 
-    // ── Keycard overlay (scala ADR 0016) — shown while a card tap is pending, or on failure ──────
+    // ── Keycard overlay (scala ADR 0017) — shown while a card tap is pending, or on failure ──────
     Popup {
         id: keycardOverlay
         anchors.centerIn: Overlay.overlay
