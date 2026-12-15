@@ -19,3 +19,4 @@
 | [0015](0015-artist-pool-map-alerts.md) | Inclusive artist pool, venue map, alerts and desktop notifications | proposed |
 | [0016](0016-promo-assets-and-campaigns.md) | Promo: an asset creator and a campaign planner | proposed |
 | [0017](0017-invite-only-joining.md) | Joining a collective by invite only | proposed |
+| [0018](0018-tidy-up.md) | Tidy-up: the plan lives in the event, deals per artist, fewer tabs | proposed |

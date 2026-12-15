@@ -6,7 +6,15 @@
 //   door      — a share of the door (ticket money), nothing else
 //   plus      — a guarantee plus a share of what's left after costs and the guarantee
 //   versus    — the guarantee or a share of what's left after costs, whichever is bigger
-// Saved on the event as ext kind "deal" (newest wins): { type, fee, pct, price, capacity, costs: [{label, amount}], other }
+// Saved on the event as ext kind "deal", one per booking (ADR 0018; newest wins per booking):
+//   { booking, type, fee, pct, price, capacity, costs: [{label, amount}], other,
+//     iva, ivaBack, wht, agent, acosts }
+// Tax (Portugal, editable defaults, not advice): `iva` is the % the artist adds to the invoice (0 when
+// exempt: CIVA art. 9 n.º 15 for an artist playing directly for a promoter, or art. 53 small
+// business; otherwise 23%); `ivaBack` = the promoter can deduct that IVA; `wht` is the IRS the
+// promoter withholds and hands to the State (23% category B in Portugal, 25% for artists based
+// abroad, 0 when the artist is exempt or the payer has no organised accounting); `agent` is the
+// agent's %, `acosts` the artist's own costs (travel, gear hire). Old deals (no booking) still read.
 .import "ext.js" as Ext
 
 var TYPES = ["flat", "door", "plus", "versus"]
@@ -16,10 +24,13 @@ var FILLS = [0.25, 0.5, 0.75, 1]
 function n(v) { var s = String(v === undefined || v === null ? "" : v).replace(",", ".").trim(); if (s === "") return 0; var x = Number(s); return isFinite(x) ? x : NaN }
 function parse(f) {
     f = f || {}
-    var d = { type: TYPES.indexOf(f.type) >= 0 ? f.type : "flat", fee: n(f.fee), pct: n(f.pct), price: n(f.price), capacity: Math.round(n(f.capacity)), other: n(f.other), costs: [] }
-    var bad = ["fee", "pct", "price", "capacity", "other"].filter(function (k) { return !isFinite(d[k]) || d[k] < 0 })
+    var d = { type: TYPES.indexOf(f.type) >= 0 ? f.type : "flat", fee: n(f.fee), pct: n(f.pct), price: n(f.price), capacity: Math.round(n(f.capacity)), other: n(f.other), costs: [],
+              iva: n(f.iva), ivaBack: f.ivaBack === true, wht: n(f.wht), agent: n(f.agent), acosts: n(f.acosts) }
+    if (Ext.str(f.booking)) d.booking = Ext.str(f.booking)
+    var bad = ["fee", "pct", "price", "capacity", "other", "acosts"].filter(function (k) { return !isFinite(d[k]) || d[k] < 0 })
     if (bad.length) return { error: "Use plain numbers (no symbols) for fee, %, price, capacity and other income." }
     if (d.pct > 100) return { error: "The share is a percentage, 0 to 100." }
+    if (["iva", "wht", "agent"].some(function (k) { return !isFinite(d[k]) || d[k] < 0 || d[k] > 100 })) return { error: "IVA, withholding and the agent's cut are percentages, 0 to 100." }
     var cs = Array.isArray(f.costs) ? f.costs : []
     for (var i = 0; i < cs.length; i++) {
         var a = n(cs[i].amount), l = Ext.str(cs[i].label).trim()
@@ -40,8 +51,9 @@ function at(d, fill) {
     else if (d.type === "door") artist = door * p
     else if (d.type === "plus") artist = d.fee + Math.max(0, net - d.fee) * p
     else artist = Math.max(d.fee, Math.max(0, net) * p)
-    var promoter = net - artist
-    return { fill: fill, tickets: tickets, door: door, costs: costs, artist: artist, promoter: promoter }
+    var ivaCost = d.ivaBack ? 0 : artist * (d.iva || 0) / 100      // IVA on the artist's invoice you can't get back
+    var promoter = net - artist - ivaCost
+    return { fill: fill, tickets: tickets, door: door, costs: costs, artist: artist, ivaCost: ivaCost, promoter: promoter }
 }
 function table(d) { return FILLS.map(function (f) { return at(d, f) }) }
 // Tickets needed so the promoter doesn't lose money (null if it never breaks even at this capacity).
@@ -50,10 +62,36 @@ function breakEven(d) {
     for (var t = 0; t <= Math.max(d.capacity, 0); t++) if (at(d, d.capacity ? t / d.capacity : 0).promoter >= -0.005) return t
     return null
 }
+// Money around one fee, both sides. fee = what the deal gives the artist, before tax.
+function r2(x) { return Math.round(x * 100) / 100 }
+function taxes(d, fee) {
+    var iva = fee * (d.iva || 0) / 100, wht = fee * (d.wht || 0) / 100, agent = fee * (d.agent || 0) / 100, own = d.acosts || 0
+    return {
+        fee: r2(fee), iva: r2(iva), invoice: r2(fee + iva), wht: r2(wht),
+        paid: r2(fee + iva - wht),                          // what reaches the artist's account
+        cost: r2(fee + (d.ivaBack ? 0 : iva)),               // what the artist really costs the promoter
+        agent: r2(agent), own: r2(own),
+        keeps: r2(fee - wht - agent - own)                   // the artist's take-home before the yearly IRS return
+    }
+}
+// Where a booking's deal starts: its own saved deal, else an old event-wide one, else its fee.
+function dealFor(night, booking) {
+    var xs = Ext.extOf(night, "deal"), mine = null, old = null
+    for (var i = 0; i < xs.length; i++) {
+        var dd = Ext.dataOf(xs[i]), w = Ext.wallOf(xs[i])
+        if (booking && booking.id && dd.booking === booking.id) { if (!mine || w >= mine.w) mine = { w: w, d: dd } }
+        else if (!dd.booking) { if (!old || w >= old.w) old = { w: w, d: dd } }
+    }
+    if (mine) return mine.d
+    if (old) return old.d
+    return booking && booking.fee !== null && booking.fee !== undefined ? { type: "flat", fee: booking.fee } : {}
+}
+
 // The chosen deal as budget lines: the artist's fee at the expected fill, and each cost.
 function budgetLines(d, fill, artistName) {
     var s = at(d, fill), out = []
     out.push({ label: (artistName ? artistName + " · " : "") + LABELS[d.type], amount: Math.round(s.artist * 100) / 100, dir: "out" })
+    if (s.ivaCost > 0) out.push({ label: (artistName ? artistName + " · " : "") + "IVA on the fee", amount: r2(s.ivaCost), dir: "out" })
     ;(d.costs || []).forEach(function (c) { out.push({ label: c.label, amount: c.amount, dir: "out" }) })
     if (d.other > 0) out.push({ label: "Other income", amount: d.other, dir: "in" })
     return out

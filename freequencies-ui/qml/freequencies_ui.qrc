@@ -67,8 +67,6 @@
         <file>fq/lib/weather.js</file>
         <file>fq/lib/venues.js</file>
         <file>fq/lib/analytics.js</file>
-        <file>fq/views/VenuesView.qml</file>
-        <file>fq/views/AnalyticsView.qml</file>
         <file>fonts/BebasNeue-Regular.ttf</file>
         <file>fonts/SpaceGrotesk-Regular.ttf</file>
         <file>fonts/SpaceGrotesk-Medium.ttf</file>
@@ -112,6 +110,7 @@
         <file>fq/sections/WeatherSection.qml</file>
         <file>fq/sections/PollCard.qml</file>
         <file>fq/sections/PollsSection.qml</file>
+        <file>fq/sections/PlanSection.qml</file>
         <file>fq/views/NetworkView.qml</file>
         <file>fq/lib/legal.js</file>
         <file>fq/lib/legal-content.js</file>

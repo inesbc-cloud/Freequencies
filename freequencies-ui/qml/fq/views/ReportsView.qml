@@ -43,7 +43,6 @@ Rectangle {
                 Chip { text: Fq.t("Year"); on: rv.mode === "year"; onClicked: rv.mode = "year" }
                 Chip { text: Fq.t("Events"); on: rv.mode === "events"; onClicked: rv.mode = "events" }
                 Chip { text: Fq.t("Lisbon"); on: rv.mode === "city"; onClicked: rv.mode = "city" }
-                FqButton { text: Fq.t("Deal calculator"); onClicked: dealPopup.openFor(null) }
             }
 
             // ── a collective's year ──
@@ -138,5 +137,4 @@ Rectangle {
             }
         }
     }
-    DealPopup { id: dealPopup; app: rv.app }
 }

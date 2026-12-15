@@ -43,7 +43,7 @@ test("reports: city pulse counts weekends and crowded nights", () => {
 test("deal: the four deal types, break-even and budget lines", () => {
   const base = { price: 10, capacity: 200, other: 0, costs: [{ label: "Venue", amount: 500 }, { label: "Sound", amount: 300 }] };
   const flat = D.parse({ ...base, type: "flat", fee: 400 }).data;
-  assert.deepEqual(plain(D.at(flat, 1)), { fill: 1, tickets: 200, door: 2000, costs: 800, artist: 400, promoter: 800 });
+  assert.deepEqual(plain(D.at(flat, 1)), { fill: 1, tickets: 200, door: 2000, costs: 800, artist: 400, ivaCost: 0, promoter: 800 });
   assert.equal(D.breakEven(flat), 120);
   const door = D.parse({ ...base, type: "door", pct: 50 }).data;
   assert.equal(D.at(door, 0.5).artist, 500);

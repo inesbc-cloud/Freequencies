@@ -96,6 +96,7 @@ Rectangle {
                 WeatherSection { app: panel.app; occ: panel.occ; night: panel.night }
                 QuickFields { app: panel.app; night: panel.night; canEdit: panel.canEdit }
                 DetailsSection { app: panel.app; night: panel.night; canEdit: panel.canEdit }
+                PlanSection { app: panel.app; night: panel.night }
                 ResultsSection { app: panel.app; night: panel.night }
                 RepeatSection { app: panel.app; night: panel.night; canEdit: panel.canEdit }
                 TagsSection { app: panel.app; night: panel.night; canEdit: panel.canEdit }
