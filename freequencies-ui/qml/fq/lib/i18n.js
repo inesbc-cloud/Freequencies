@@ -3,6 +3,28 @@
 // English exactly as written in the screens; "%1" marks a value filled in. Keep the spirit of the
 // English, informal "tu", Lisbon usage.
 var PT = {
+// privacy (ADR 0021)
+"PRIVACY": "PRIVACIDADE",
+"There's no Freequencies server. What you add is kept on your computer and travels person to person, locked with each calendar's key. It isn't a blockchain: nothing is public unless you make a public copy.": "Não há servidor do Freequencies. O que acrescentas fica no teu computador e viaja de pessoa para pessoa, fechado com a chave de cada calendário. Não é uma blockchain: nada é público a não ser que faças uma cópia pública.",
+"What this computer asks other websites for": "O que este computador pede a outros sites",
+"Load pictures from other websites by themselves": "Carregar sozinhas imagens de outros sites",
+"Off: a poster linked from another website only loads when you click it. Loading it tells that website your internet address and when you looked.": "Desligado: um cartaz com link para outro site só aparece quando carregas nele. Ao carregá-lo, esse site fica a saber o teu endereço de internet e quando viste.",
+"Weather forecasts": "Previsão do tempo",
+"Asks Open-Meteo for the forecast near each venue, rounded to about 1 km. They see your internet address, never the event, its name or who's going.": "Pede a previsão à Open-Meteo perto de cada espaço, arredondada a cerca de 1 km. Eles veem o teu endereço de internet, nunca o evento, o nome ou quem vai.",
+"Update the Luma listings every hour": "Atualizar a agenda do Luma de hora a hora",
+"Off: Lisboa's public listings only update when you press update now.": "Desligado: a agenda pública do Lisboa só se atualiza quando carregas em atualizar agora.",
+"Show details in desktop notifications": "Mostrar detalhes nas notificações do computador",
+"Off: notifications only say there's something new, so nothing private shows on a locked or shared screen.": "Desligado: as notificações só dizem que há algo novo, para nada privado aparecer num ecrã bloqueado ou partilhado.",
+"Links you click open in your browser, and that website sees your visit. Maps are drawn on this computer: nothing is fetched for them.": "Os links em que carregas abrem no teu browser, e esse site vê a tua visita. Os mapas são desenhados neste computador: não se vai buscar nada para eles.",
+"Who sees what": "Quem vê o quê",
+"Your collective's calendars, events, tasks, budget and files: the people you invited, plus anyone who still has an old share link (close those in People → Members only).": "Os calendários do teu coletivo, eventos, tarefas, orçamento e ficheiros: as pessoas que convidaste, e quem ainda tenha um link de partilha antigo (fecha-os em Pessoas → Só membros).",
+"Network, Artist pool and Press: everyone in Lisboa, the calendar shared between collectives, and anyone who joins it later.": "Rede, Bolsa de artistas e Imprensa: toda a gente no Lisboa, o calendário partilhado entre coletivos, e quem entrar mais tarde.",
+"Someone you remove can't change anything any more, but keeps what had already reached them, and could still read what syncs next. Taking a key back needs a change in Scala.": "Quem removes deixa de poder mudar o que quer que seja, mas fica com o que já lhe tinha chegado e ainda pode ler o que sincronizar depois. Tirar a chave a alguém precisa de uma mudança no Scala.",
+"Deleting something removes it for everyone, but can't wipe copies people already had.": "Apagar uma coisa tira-a a toda a gente, mas não apaga cópias que as pessoas já tinham.",
+"Your shortlist, alerts, these switches and the weather are kept only on this computer.": "A tua lista de favoritos, os alertas, estes botões e o tempo ficam só neste computador.",
+"show the poster (loads it from %1)": "mostrar o cartaz (vem de %1)",
+"Something new: open ALERTS.": "Há novidades: abre os ALERTAS.",
+"An event starts soon.": "Um evento começa em breve.",
 // tidy-up (ADR 0018): plan inside the event, artist search, deal & tax, Network in six tabs
 "Plan": "Plano",
 "open plan →": "abrir plano →",
@@ -1472,7 +1494,7 @@ var PT = {
 "Artist pool": "Bolsa de artistas",
 "+ Add myself": "+ Juntar-me",
 "Edit my entry": "Editar a minha entrada",
-"For promoters who want a more varied line-up and don't know where to start. Artists add themselves, say what they want to share, and can change or leave at any time. Only Lisboa members see it; it never goes into public copies.": "Para promotores que querem um cartaz mais diverso e não sabem por onde começar. Os artistas juntam-se a si próprios, dizem o que querem partilhar e podem mudar ou sair quando quiserem. Só os membros do Lisboa veem isto; nunca vai para cópias públicas.",
+"For promoters who want a more varied line-up and don't know where to start. Artists add themselves, say what they want to share, and can change or leave at any time. Everyone in Lisboa sees it, including people who join later, and it never goes into public copies. Leaving removes your entry, but can't wipe copies people already had.": "Para promotores que querem um cartaz mais diverso e não sabem por onde começar. Os artistas juntam-se a si próprios, dizem o que querem partilhar e podem mudar ou sair quando quiserem. Toda a gente no Lisboa vê isto, incluindo quem entrar mais tarde, e nunca vai para cópias públicas. Sair apaga a tua entrada, mas não apaga cópias que outras pessoas já tinham.",
 "Where to start ▴": "Por onde começar ▴",
 "Where to start ▾": "Por onde começar ▾",
 "Wider networks": "Redes mais amplas",

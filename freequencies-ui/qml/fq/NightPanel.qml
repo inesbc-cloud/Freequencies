@@ -8,6 +8,7 @@ import "lib/nights.js" as Nights
 import "lib/checklist.js" as Checklist
 import "lib/promo.js" as Promo
 import "lib/clashes.js" as Clashes
+import "lib/poster.js" as Poster
 import "sections"
 import "popups"
 
@@ -67,6 +68,12 @@ Rectangle {
                 visible: src !== "" && status === Image.Ready
                 source: src; asynchronous: true; fillMode: Image.PreserveAspectFit; sourceSize.width: 800
                 Layout.fillWidth: true; Layout.preferredHeight: visible ? Math.min(420, col.width * implicitHeight / Math.max(1, implicitWidth)) : 0
+            }
+            Link {   // ADR 0021: a poster linked from another website waits for a click
+                readonly property string host: panel.app.posterHeld(panel.night)
+                visible: host !== ""
+                text: Fq.t("show the poster (loads it from %1)", [host])
+                onClicked: { var s = Poster.sourceOf(panel.night); if (s && s.src) panel.app.showImage(s.src) }
             }
 
             ColumnLayout {

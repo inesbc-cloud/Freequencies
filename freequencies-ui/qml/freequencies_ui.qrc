@@ -66,6 +66,7 @@
         <file>fq/FilterBar.qml</file>
         <file>fq/lib/clashes.js</file>
         <file>fq/lib/weather.js</file>
+        <file>fq/lib/privacy.js</file>
         <file>fq/lib/venues.js</file>
         <file>fq/lib/analytics.js</file>
         <file>fonts/BebasNeue-Regular.ttf</file>
@@ -127,5 +128,6 @@
         <file>fq/views/PoolView.qml</file>
         <file>fq/views/MapView.qml</file>
         <file>fq/popups/AlertsPopup.qml</file>
+        <file>fq/popups/PrivacyPopup.qml</file>
     </qresource>
 </RCC>

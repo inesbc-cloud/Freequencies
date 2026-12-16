@@ -47,6 +47,7 @@ import "fq/lib/filters.js" as Filters
 import "fq/lib/clashes.js" as Clashes
 import "fq/lib/weather.js" as Weather
 import "fq/lib/alerts.js" as Alerts
+import "fq/lib/privacy.js" as Privacy
 import "fq/lib/invites.js" as Invites
 import "fq/lib/mine.js" as Mine
 import "templates.js" as Tpl
@@ -564,13 +565,14 @@ Item {
     function placeOf(night) { var e = root.venueEntryOf(night), c = e ? Weather.coordsOf(e.d.coords) : null; return c ? { c: c, named: true } : { c: Weather.LISBON, named: false } }
     // The forecast summary for a night occurrence, or null; asks for a fetch when missing or stale.
     function weatherOf(occ, night) {
-        if (!occ || !Weather.inRange(occ.startTime, occ.endTime, root.nowTick)) return null
+        if (!root.privacy.weather || !occ || !Weather.inRange(occ.startTime, occ.endTime, root.nowTick)) return null
         var p = root.placeOf(night || occ), key = Weather.placeKey(p.c), wx = root.weather[key]
         if ((!wx || root.nowTick - (wx.at || 0) > Weather.MAX_AGE_MS) && !root.weatherBusy[key]) Qt.callLater(function () { root.fetchWeather(p.c) })
         return wx && wx.hours ? { sum: Weather.forWindow(wx, occ.startTime, occ.endTime), at: wx.at, named: p.named } : (wx && wx.error ? { error: wx.error } : null)
     }
     // The calendar grid's day icons: Lisbon's forecast (one fetch for every day), within 16 days.
     function dayWeather(date) {
+        if (!root.privacy.weather) return null
         var d = new Date(date); d.setHours(0, 0, 0, 0)
         var t = d.getTime(), now = root.nowTick
         if (t + 86400000 <= now || t >= now + Weather.HORIZON_DAYS * 86400000) return null
@@ -579,9 +581,10 @@ Item {
         return wx && wx.hours ? Weather.dayOf(wx, t) : null
     }
     function fetchWeather(c) {
-        var key = Weather.placeKey(c); if (root.weatherBusy[key]) return
+        var key = Weather.placeKey(c); if (root.weatherBusy[key] || !root.privacy.weather) return
         var b = {}; for (var k in root.weatherBusy) b[k] = root.weatherBusy[k]; b[key] = true; root.weatherBusy = b
-        root.callVia("freequencies_core", "fetchWeather", [c.lat.toFixed(4), c.lon.toFixed(4)], function (r) {
+        var q = Privacy.coarse(c)   // ADR 0021: about 1 km, never the exact door
+        root.callVia("freequencies_core", "fetchWeather", [q.lat.toFixed(2), q.lon.toFixed(2)], function (r) {
             var res = root.j(r, {}), wx = res && res.ok ? Weather.parse(res.body, Date.now()) : null
             var w = {}, now = Date.now()
             for (var k2 in root.weather) if (root.weather[k2] && now - (root.weather[k2].at || 0) < 2 * 86400000) w[k2] = root.weather[k2]
@@ -591,8 +594,26 @@ Item {
             var b2 = {}; for (var k3 in root.weatherBusy) if (k3 !== key) b2[k3] = root.weatherBusy[k3]; root.weatherBusy = b2
         })
     }
-    Timer { interval: 3600000; repeat: true; running: root.ready; onTriggered: root.fetchListings() }
-    Timer { interval: 8000; repeat: false; running: root.ready; onTriggered: root.fetchListings() }
+    // ADR 0021: automatic updates only while "Update the Luma listings every hour" is on; "update now" always works
+    Timer { interval: 3600000; repeat: true; running: root.ready && root.privacy.listings; onTriggered: root.fetchListings() }
+    Timer { interval: 8000; repeat: false; running: root.ready && root.privacy.listings; onTriggered: root.fetchListings() }
+
+    // ── Privacy (ADR 0021): what this computer asks other websites for; kept on this computer ──
+    Settings { id: privacyStore; category: "freequencies-privacy"; property string prefs: "" }
+    property var privacy: Privacy.prefs(privacyStore.prefs)
+    property var shownImages: ({})            // web pictures the person chose to load (this run only)
+    function setPrivacy(k, v) { var p = Privacy.prefs(privacyStore.prefs); p[k] = !!v; privacyStore.prefs = JSON.stringify(p); root.privacy = p }
+    function showImage(u) { var s = {}; for (var k in root.shownImages) s[k] = true; s[String(u)] = true; root.shownImages = s }
+    // A poster linked from another website that isn't loaded yet: its website's name, else "".
+    function posterHeld(night) {
+        var s = Poster.sourceOf(night)
+        return s && s.src && !Privacy.imageAllowed(s.src, root.privacy, root.shownImages) ? (Privacy.hostOf(s.src) || "?") : ""
+    }
+    function desktopNotify(title, body, kind) {
+        var n = Privacy.notifyText(root.privacy, title, body, kind)
+        if (!root.privacy.notifyDetails) n = [Fq.t(n[0]), Fq.t(n[1])]
+        root.callVia("freequencies_core", "notify", n, function () {})
+    }
     // Join the built-in shared calendars this install doesn't have yet (once per run).
     property bool autoJoined: false
     function autoJoin() {
@@ -686,8 +707,9 @@ Item {
         alertStore.seen = JSON.stringify(m.seen)
         root.alertList = m.list; root.alertUnread = m.unread
         if (root.alertsDesktop && root.canDesktopNotify && m.fresh.length) {
-            m.fresh.slice(0, 3).forEach(function (x) { root.callVia("freequencies_core", "notify", [root.alertTitle(x), x.body || ""], function () {}) })
-            if (m.fresh.length > 3) root.callVia("freequencies_core", "notify", [Fq.t("Freequencies"), Fq.t("and %1 more", [m.fresh.length - 3])], function () {})
+            var few = root.privacy.notifyDetails ? m.fresh.slice(0, 3) : m.fresh.slice(0, 1)   // without details: one line, no names
+            few.forEach(function (x) { root.desktopNotify(root.alertTitle(x), x.body || "", "alert") })
+            if (m.fresh.length > few.length) root.desktopNotify(Fq.t("Freequencies"), Fq.t("and %1 more", [m.fresh.length - few.length]), "more")
         }
     }
     function alertTitle(x) { return Fq.t(x.title, x.targ || []) }
@@ -1553,7 +1575,7 @@ Item {
             root.soonOcc = best
             root.soonVisible = true
             // the same reminder on the desktop, once per occurrence (freequencies_core 0.4.0+)
-            if (root.alertsDesktop && root.canDesktopNotify && root.notifiedOcc !== best.occ) { root.notifiedOcc = best.occ; root.callVia("freequencies_core", "notify", [best.title || "Freequencies", root.soonText], function () {}) }
+            if (root.alertsDesktop && root.canDesktopNotify && root.notifiedOcc !== best.occ) { root.notifiedOcc = best.occ; root.desktopNotify(best.title || "Freequencies", root.soonText, "soon") }
         } else {
             root.soonOcc = best
             root.soonVisible = false
@@ -1621,6 +1643,12 @@ Item {
             MouseArea { id: helpMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: helpPopup.open() }
         }
         Item { implicitWidth: 6 }
+        MText {   // PRIVACY (ADR 0021): what this computer asks other websites for, and who sees what
+            objectName: "privacyButton"
+            text: Fq.t("PRIVACY"); font.pixelSize: 11; color: prMA.containsMouse ? Fq.lime : Fq.faint; font.underline: prMA.containsMouse
+            MouseArea { id: prMA; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: privacyPopup.open() }
+        }
+        Item { implicitWidth: 6 }
         Row {   // language: EN | PT (compact, top right)
             spacing: 6
             Repeater {
@@ -1638,6 +1666,7 @@ Item {
     }
     HelpPopup { id: helpPopup; app: root }
     AlertsPopup { id: alertsPopup; app: root }
+    PrivacyPopup { id: privacyPopup; app: root }
     PeoplePopup { id: peoplePopup; app: root }
     property alias dlgHelp: helpPopup
     property alias dlgPeople: peoplePopup
@@ -2408,7 +2437,7 @@ Item {
     function posterSrc(night) {
         var s = Poster.sourceOf(night)
         if (!s) return ""
-        if (s.src) return s.src
+        if (s.src) return Privacy.imageAllowed(s.src, root.privacy, root.shownImages) ? s.src : ""
         if (root.posterPaths[s.cid]) return "file://" + root.posterPaths[s.cid]
         if (!root.posterQueue.some(function (q) { return q.cid === s.cid }) && root.posterCid !== s.cid)
             Qt.callLater(function () { root.posterQueue = root.posterQueue.concat([{ calId: night.calendarId, cid: s.cid, name: s.name }]) })

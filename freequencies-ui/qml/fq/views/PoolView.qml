@@ -50,7 +50,7 @@ ColumnLayout {
                 FqButton { visible: !!pv.myEntry; text: Fq.t("Edit my entry")
                     onClicked: pv.netPopup.openFor("pool", pv.myEntry, null, { updated: pv.today }) } }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
-                text: Fq.t("For promoters who want a more varied line-up and don't know where to start. Artists add themselves, say what they want to share, and can change or leave at any time. Only Lisboa members see it; it never goes into public copies.") }
+                text: Fq.t("For promoters who want a more varied line-up and don't know where to start. Artists add themselves, say what they want to share, and can change or leave at any time. Everyone in Lisboa sees it, including people who join later, and it never goes into public copies. Leaving removes your entry, but can't wipe copies people already had.") }
             FText { visible: pv.mineAll.length > 1; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: 12
                 text: Fq.t("You added %1 entries here. Keep one: use “remove” on the others (tick “Only mine” to see just yours).", [pv.mineAll.length]) }
             Link { text: pv.guideOpen ? Fq.t("Where to start ▴") : Fq.t("Where to start ▾"); onClicked: pv.guideOpen = !pv.guideOpen }
