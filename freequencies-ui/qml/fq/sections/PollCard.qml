@@ -20,7 +20,7 @@ Rectangle {
         RowLayout { Layout.fillWidth: true
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 14; font.bold: true; textFormat: Text.PlainText; text: pc.poll.d.q }
             Badge { visible: pc.t.closed; text: Fq.t("closed"); tone: Fq.faint }
-            Link { visible: pc.poll.author === pc.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: pc.edit() } }
+            Link { visible: pc.app.isMineOn(pc.host, pc.poll.author); text: Fq.t("edit"); tone: Fq.faint; onClicked: pc.edit() } }
         Repeater {
             model: pc.poll.d.options
             delegate: Item {

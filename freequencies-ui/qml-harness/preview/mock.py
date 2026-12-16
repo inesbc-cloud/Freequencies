@@ -128,7 +128,22 @@ if os.environ.get("FQ_MOCK_NETWORK"):
         N("pool", {"name": "Van Der", "does": ["DJ"], "genres": "electro", "based": "Porto", "contact": "@vander", "gigs": "Touring", "consent": CONSENT, "updated": "2025-03-01"}, "pl3", "0xd"),
         N("post", {"type": "Selling", "topic": "Gear", "title": "Juno-60", "price": "900€", "status": "Open"}, "p1", ME, 86400000),
         N("answer", {"post": "p1", "text": "Is it still there? Can I try it on Saturday?"}, "a1", OTHER, 3600000),
+        # the same artist added twice by me (ADR 0019: spot and remove duplicates)
+        N("pool", {"name": "Maria Paula", "does": ["DJ"], "contact": "@mp", "self": ["Woman", "Black"], "consent": CONSENT, "updated": today}, "pl4"),
+        N("pool", {"name": "Maria  Paula", "does": ["DJ"], "contact": "@mp", "consent": CONSENT, "updated": today}, "pl5"),
+        # trocas (ADR 0022): a board offer and a need with no money
+        N("post", {"type": "Offering", "topic": "Skills", "title": "I can fix cables and patch bays", "offer": "an afternoon of soldering", "want": "nothing", "contact": "@solda", "status": "Open"}, "p2", OTHER, 7200000),
+        N("post", {"type": "Looking for", "topic": "Space", "title": "A room to rehearse on Sundays", "contact": "@rez", "status": "Open"}, "p3", "0xc", 5400000),
+        N("gear", {"item": "Pioneer DJM-900", "qty": 1, "owner": "Damas", "contact": "@damas"}, "g1", OTHER),
+        # ideas for the app (ADR 0022)
+        N("idea", {"title": "Share a line-up as an Instagram story", "text": "So we don't have to redo it in Canva."}, "i1", OTHER, 9000000),
+        N("idea", {"title": "Rides home after the night"}, "i2", ME, 4000000),
+        N("idea-vote", {"idea": "i1"}, "iv1", OTHER), N("idea-vote", {"idea": "i1"}, "iv2", "0xc"), N("idea-vote", {"idea": "i2"}, "iv3", ME),
     ]})
+    # and the same night added twice
+    import copy
+    _dup = copy.deepcopy(EVENTS[0]); _dup["id"] = EVENTS[0]["id"] + "-again"; _dup["ext"] = []; _dup["startTime"] += 3600000; _dup["endTime"] += 3600000
+    EVENTS.append(_dup)
 
 WB_FORMS = {}
 
@@ -158,8 +173,10 @@ class Bridge(QObject):
                     h["wind_speed_10m"].append(42 if wet else 14); h["weather_code"].append(63 if wet else (2 if t.hour % 5 else 0))
                 off = int(-time.timezone if not time.daylight else -time.altzone)
                 return {"ok": True, "body": json.dumps({"utc_offset_seconds": off, "hourly": h})}
-            if method == "coreVersion": return "0.4.0"
+            if method == "coreVersion": return "0.6.0"
             if method == "notify": print("NOTIFY", a); return {"ok": True}
+            if method == "openLink": print("OPENLINK", a); return {"ok": True}
+            if method == "importImage": print("IMPORTIMAGE", a); return {"ok": True, "path": a[0]}
             return ""
         if module == "scala":
             if method == "coreVersion": return "0.12.7"

@@ -29,8 +29,25 @@ Rectangle {
     property bool band: false
     property string ticket: "onsale"
     property string artist: ""
-    property var photos: ({})            // artist name (or "") → file url, this session only
-    Settings { id: saved; category: "freequencies-promo"; property string logo: ""; property string logoText: "" }
+    property var photos: ({})            // artist name (or "") → file url; kept on this computer (Settings)
+    Settings { id: saved; category: "freequencies-promo"; property string logo: ""; property string logoText: ""; property string photos: "{}" }
+    Component.onCompleted: { try { ps.photos = JSON.parse(saved.photos) || {} } catch (e) { ps.photos = {} } }
+    function setPhoto(key, url) {
+        var p = {}; for (var k in ps.photos) p[k] = ps.photos[k]
+        if (url) p[key] = url; else delete p[key]
+        ps.photos = p; saved.photos = JSON.stringify(p)
+    }
+    // A chosen photo goes through freequencies_core 0.6.0+ (ADR 0022): copied into Freequencies'
+    // own folder as a JPEG the view can always show and save (HEIC and huge files included).
+    function usePhoto(url) {
+        var key = ps.photoKey
+        if (!ps.app.canImportImages) { ps.setPhoto(key, url); return }
+        ps.app.callVia("freequencies_core", "importImage", [ps.urlPath(url)], function (r) {
+            var res = ps.app.j(r, {})
+            if (res && res.ok && res.path) ps.setPhoto(key, "file://" + res.path)
+            else { ps.setPhoto(key, url); ps.app.notify(Fq.t("Couldn't prepare this photo: %1. Try a JPEG or PNG.", [res && res.error ? res.error : "?"]), true) }
+        })
+    }
 
     readonly property double now: app.nowTick
     // every calendar's events (not public listings, not the public copies of our own); an event is optional: the fields below work on their own
@@ -107,6 +124,7 @@ Rectangle {
                         tpl: ps.tpl; f: ps.filled; whiteText: ps.whiteText; band: ps.band; face: ps.face
                         photo: ps.photos[ps.photoKey] || ""
                         logo: saved.logo; logoText: saved.logoText
+                        onPhotoFailed: ps.app.notify(Fq.t("This photo can't be shown here. Try a JPEG or PNG (iPhone HEIC photos need Freequencies core 0.6.0)."), true)
                     }
                 }
             }
@@ -205,7 +223,7 @@ Rectangle {
                             MouseArea { id: phm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: photoDialog.open() }
                         }
                         Link { visible: !!ps.photos[ps.photoKey]; text: Fq.t("remove photo"); tone: Fq.red
-                            onClicked: { var p = {}; for (var k in ps.photos) p[k] = ps.photos[k]; delete p[ps.photoKey]; ps.photos = p } }
+                            onClicked: ps.setPhoto(ps.photoKey, "") }
                         Label_ { text: Fq.t("Your logo (kept for next time)") }
                         RowLayout { Layout.fillWidth: true; spacing: 8
                             FqButton { text: saved.logo ? Fq.t("Change logo") : Fq.t("Upload logo"); onClicked: logoDialog.open() }
@@ -243,7 +261,7 @@ Rectangle {
     }
 
     FileDialog { id: photoDialog; title: Fq.t("Choose a photo"); nameFilters: [Fq.t("Images (*.png *.jpg *.jpeg *.webp *.heic)")]
-        onAccepted: { var p = {}; for (var k in ps.photos) p[k] = ps.photos[k]; p[ps.photoKey] = String(selectedFile); ps.photos = p } }
+        onAccepted: ps.usePhoto(String(selectedFile)) }
     FileDialog { id: logoDialog; title: Fq.t("Choose your logo (a PNG with a transparent background works best)"); nameFilters: [Fq.t("Images (*.png *.svg *.jpg *.jpeg *.webp)")]
         onAccepted: saved.logo = String(selectedFile) }
     FileDialog { id: saveDialog; title: Fq.t("Save the image"); fileMode: FileDialog.SaveFile; nameFilters: [Fq.t("PNG image (*.png)")]

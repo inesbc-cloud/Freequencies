@@ -23,6 +23,8 @@ Win {
     property bool fLocal: false
     property bool fWnb: false
     property bool fFirst: false
+    property bool fEmerging: false
+    property bool fVeteran: false
     readonly property string q: query.trim().toLowerCase()
     readonly property var matches: {
         var out = [], ks = app ? app.kithArtists : []
@@ -39,10 +41,11 @@ Win {
     function openFor(b) {
         var cal = app.calById(night.calendarId)
         id_ = b ? b.id : ""; contact = b ? b.contact : ""; book = b ? b.book : ""; status = b ? b.status : "asked"
-        canRemove = !!b && ((!!cal && b.author === cal.authorAddr) || app.isEditorOf(cal))
+        canRemove = !!b && (app.isMineOn(night, b.author) || app.isEditorOf(cal))
         query = ""; search.text = ""
         nameIn.text = b ? b.name : ""; setIn.text = b ? b.set : ""
         fLocal = !!b && b.local === true; fWnb = !!b && b.wnb === true; fFirst = !!b && b.first === true
+        fEmerging = !!b && b.emerging === true; fVeteran = !!b && b.veteran === true
         feeIn.text = b && b.fee !== null ? String(b.fee) : ""
         var cur = "EUR", lu = Lineup.lineupOf(night)
         for (var i = 0; i < lu.length; i++) if (lu[i].currency) { cur = lu[i].currency; break }
@@ -60,7 +63,7 @@ Win {
         if (!name) { app.notify(Fq.t("Pick an artist or type a name."), true); return }
         var feeT = feeIn.text.trim().replace(",", "."), fee = feeT === "" ? null : Number(feeT)
         if (fee !== null && !(isFinite(fee) && fee >= 0)) { app.notify(Fq.t("The fee should be a number, for example 250 or 99.50."), true); return }
-        var data = Lineup.bookingData(name, status, contact, book, fee, curIn.text.trim().toUpperCase(), setIn.text.trim(), { local: fLocal, wnb: fWnb, first: fFirst })
+        var data = Lineup.bookingData(name, status, contact, book, fee, curIn.text.trim().toUpperCase(), setIn.text.trim(), { local: fLocal, wnb: fWnb, first: fFirst, emerging: fEmerging, veteran: fVeteran })
         app.postItem(night, Ext.item("artist", night.id, data, id_), id_ ? Fq.t("Booking updated") : Fq.t("Added ") + name, function (ok) { if (ok) ap.close() })
     }
 
@@ -84,7 +87,8 @@ Win {
         visible: ap.poolMatches.length > 0; Layout.fillWidth: true; spacing: 6
         Repeater { model: ap.poolMatches
             delegate: Chip { required property var modelData; text: modelData.d.name; accent: Fq.acid; on: ap.contact === "" && nameIn.text === modelData.d.name
-                onClicked: { ap.contact = ""; ap.book = ""; nameIn.text = modelData.d.name } } }
+                onClicked: { ap.contact = ""; ap.book = ""; nameIn.text = modelData.d.name
+                             if (modelData.stage) { ap.fEmerging = modelData.stage === "Emerging"; ap.fVeteran = modelData.stage === "Veteran" } } } }
     }
     Label_ { text: Fq.t("NAME") }
     Field { id: nameIn; Layout.fillWidth: true; placeholderText: Fq.t("Artist or act"); onTextEdited: ap.contact = "" }
@@ -103,7 +107,9 @@ Win {
     Flow { Layout.fillWidth: true; spacing: 6
         Chip { text: Fq.t("Based in Lisbon"); on: ap.fLocal; onClicked: ap.fLocal = !ap.fLocal }
         Chip { text: Fq.t("Woman or non-binary"); on: ap.fWnb; onClicked: ap.fWnb = !ap.fWnb }
-        Chip { text: Fq.t("First time on stage"); on: ap.fFirst; onClicked: ap.fFirst = !ap.fFirst } }
+        Chip { text: Fq.t("First time on stage"); on: ap.fFirst; onClicked: ap.fFirst = !ap.fFirst }
+        Chip { objectName: "tickEmerging"; text: Fq.t("Emerging (2 years or less)"); on: ap.fEmerging; onClicked: { ap.fEmerging = !ap.fEmerging; if (ap.fEmerging) ap.fVeteran = false } }
+        Chip { objectName: "tickVeteran"; text: Fq.t("Veteran (10 years or more)"); on: ap.fVeteran; onClicked: { ap.fVeteran = !ap.fVeteran; if (ap.fVeteran) ap.fEmerging = false } } }
     FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11
         text: Fq.t("Only counted, never shown by name: Reports adds them up for applications. Ask the artist first.") }
     RowLayout {

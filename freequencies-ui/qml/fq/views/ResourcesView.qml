@@ -94,7 +94,7 @@ Rectangle {
                                     text: Fq.t("Not urgent yet: staying informal is fine for now, but plan an association before money, contracts or funding grow.") }
                                 FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; textFormat: Text.PlainText; text: parent.parent.f ? rs.t(parent.parent.f.body) : "" }
                                 Repeater { model: parent.parent.f ? (parent.parent.f.sources || []) : []
-                                    delegate: Link { required property var modelData; text: "↗ " + modelData; onClicked: Qt.openUrlExternally(modelData) } }
+                                    delegate: Link { required property var modelData; text: "↗ " + modelData; onClicked: Fq.openLink(modelData) } }
                             }
                         }
                         Sec { label: Fq.t("All the options") }
@@ -124,7 +124,7 @@ Rectangle {
                                                 FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; textFormat: Text.PlainText; text: rs.t(modelData[1]) } } } }
                                     Flow { Layout.fillWidth: true; spacing: 12
                                         Repeater { model: pp.modelData.sources || []
-                                            delegate: Link { required property var modelData; text: "↗ " + modelData.replace(/^https?:\/\//, "").slice(0, 60); onClicked: Qt.openUrlExternally(modelData) } } }
+                                            delegate: Link { required property var modelData; text: "↗ " + modelData.replace(/^https?:\/\//, "").slice(0, 60); onClicked: Fq.openLink(modelData) } } }
                                 }
                             }
                         }
@@ -145,7 +145,7 @@ Rectangle {
                                 FText { visible: !!modelData.basis; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11; textFormat: Text.PlainText; text: modelData.basis || "" }
                                 Flow { Layout.fillWidth: true; spacing: 12
                                     Repeater { model: modelData.sources || []
-                                        delegate: Link { required property var modelData; text: "↗ " + modelData.replace(/^https?:\/\//, "").slice(0, 60); onClicked: Qt.openUrlExternally(modelData) } } } } }
+                                        delegate: Link { required property var modelData; text: "↗ " + modelData.replace(/^https?:\/\//, "").slice(0, 60); onClicked: Fq.openLink(modelData) } } } } }
                     }
 
                     // help now
@@ -159,7 +159,7 @@ Rectangle {
                                     ColumnLayout { Layout.fillWidth: true; spacing: 1
                                         FText { font.pixelSize: 14; font.bold: true; text: modelData.name }
                                         FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; text: rs.t(modelData.what) } }
-                                    Link { visible: !!modelData.url; text: "↗"; onClicked: Qt.openUrlExternally(modelData.url) } } } }
+                                    Link { visible: !!modelData.url; text: "↗"; onClicked: Fq.openLink(modelData.url) } } } }
                         FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 12
                             text: Fq.t("Each event can have its own on-call contact and lawyer: add them in the event's Details. The red HELP button (bottom right) opens this list from anywhere.") }
                     }

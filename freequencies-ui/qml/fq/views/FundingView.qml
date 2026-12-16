@@ -91,13 +91,27 @@ Flickable {
                                     readonly property bool ok: Funding.docAvailable(fv.anchor, modelData.cid)
                                     text: "↓ " + modelData.name + (ok ? "" : Fq.t(" (removed)")); tone: ok ? Fq.acid : Fq.faint
                                     onClicked: if (ok) fv.app.openAttachment(fv.anchor.calendarId, modelData.cid, modelData.name) } }
-                            Link { visible: !!ac.d.url; text: Fq.t("link ↗"); onClicked: Qt.openUrlExternally(ac.d.url) }
-                            Link { visible: ac.modelData.author === fv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: fundPopup.openFor("fund-app", ac.modelData) }
+                            Link { visible: !!ac.d.url; text: Fq.t("link ↗"); onClicked: Fq.openLink(ac.d.url) }
+                            OwnLinks { mine: fv.app.isMineOn(fv.anchor, ac.modelData.author); mod: fv.app.canModerate(fv.anchor); onEdit: fundPopup.openFor("fund-app", ac.modelData); onRemove: fv.askRemove(ac.modelData, ac.d.title) }
                         }
                     }
                 }
             }
 
+            // suggestions to start with (ADR 0020): added as your own entries, after you check them
+            Rectangle {
+                readonly property var sugg: Funding.suggestionsFor(fv.anchor)
+                visible: fv.tab === "links" && !fv.query && sugg.length > 0
+                Layout.fillWidth: true; Layout.preferredHeight: sgc.implicitHeight + 24; color: Fq.mantle; border.width: 1; border.color: Fq.line
+                ColumnLayout { id: sgc; x: 16; y: 12; width: parent.width - 32; spacing: 6
+                    FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12
+                        text: Fq.t("Worth knowing in Lisbon. Add the ones you want: each becomes your entry, so you can edit or remove it, and others can add their own.") }
+                    Repeater { model: parent.parent.sugg
+                        delegate: RowLayout { required property var modelData; Layout.fillWidth: true; spacing: 10
+                            FText { Layout.fillWidth: true; elide: Text.ElideRight; font.pixelSize: 13; textFormat: Text.PlainText; text: modelData.name }
+                            Link { text: Fq.t("look ↗"); tone: Fq.faint; onClicked: Fq.openLink(modelData.url) }
+                            Link { objectName: "suggAdd"; text: Fq.t("+ add"); onClicked: fundPopup.openFor("fund-link", { id: "", d: modelData }) } } } }
+            }
             // funding links
             FText { visible: fv.tab === "links" && fv.links.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 14
                 text: fv.query ? Fq.t("Nothing matches “") + fv.query + "”." : Fq.t("No links yet. Add funders and open calls, with their deadlines.") }
@@ -131,8 +145,9 @@ Flickable {
                         FText { visible: !!lc.d.notes; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText; text: lc.d.notes || "" }
                         Flow {
                             Layout.fillWidth: true; Layout.topMargin: 3; spacing: 14
-                            Link { text: Fq.t("open ↗"); onClicked: Qt.openUrlExternally(lc.d.url) }
-                            Link { visible: lc.modelData.author === fv.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: fundPopup.openFor("fund-link", lc.modelData) }
+                            Link { text: Fq.t("open ↗"); onClicked: Fq.openLink(lc.d.url) }
+                            Link { text: Fq.t("copy link"); tone: Fq.faint; onClicked: fv.app.copyText(lc.d.url) }
+                            OwnLinks { mine: fv.app.isMineOn(fv.anchor, lc.modelData.author); mod: fv.app.canModerate(fv.anchor); onEdit: fundPopup.openFor("fund-link", lc.modelData); onRemove: fv.askRemove(lc.modelData, lc.d.name) }
                         }
                     }
                 }
@@ -142,4 +157,9 @@ Flickable {
 
     property alias dlgFund: fundPopup
     FundPopup { id: fundPopup; app: fv.app }
+    ConfirmPopup { id: confirm }
+    function askRemove(x, label) {
+        confirm.ask(Fq.t("Remove?"), Fq.t("Remove “%1” from the funding library? This can't be undone.", [label || Fq.t("this entry")]),
+                    function () { fv.app.deleteItem(fv.anchor, x.id, Fq.t("Removed")) })
+    }
 }

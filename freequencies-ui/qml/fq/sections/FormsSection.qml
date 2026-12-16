@@ -35,7 +35,7 @@ ColumnLayout {
                     spacing: 14
                     Link { visible: fm.modelData.uri !== ""; text: Fq.t("copy link"); onClicked: fo.app.copyText(fm.modelData.uri) }
                     Link { visible: !!fm.sm && fm.sm.canRead === true; text: Fq.t("answers"); onClicked: fo.openAnswers(fm.modelData) }
-                    Link { visible: (!!fo.cal && fm.modelData.author === fo.cal.authorAddr) || fo.app.isEditorOf(fo.cal); text: Fq.t("remove"); tone: Fq.red
+                    Link { visible: fo.app.isMineOn(fo.night, fm.modelData.author) || fo.app.isEditorOf(fo.cal); text: Fq.t("remove"); tone: Fq.red
                            onClicked: fo.app.deleteItem(fo.night, fm.modelData.id, "Form removed from this event. It stays in WhisperBox.") }
                 }
             }

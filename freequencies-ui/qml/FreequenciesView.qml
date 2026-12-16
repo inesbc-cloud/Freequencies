@@ -47,7 +47,9 @@ import "fq/lib/filters.js" as Filters
 import "fq/lib/clashes.js" as Clashes
 import "fq/lib/weather.js" as Weather
 import "fq/lib/alerts.js" as Alerts
+import "fq/lib/privacy.js" as Privacy
 import "fq/lib/invites.js" as Invites
+import "fq/lib/mine.js" as Mine
 import "templates.js" as Tpl
 
 Item {
@@ -271,6 +273,7 @@ Item {
         root.loadWeatherCache()
         root.loadListingsCache()
         root.ready = root.hasBridge()
+        Fq.opener = root.openLink
         if (root.ready) {
             root.checkCoreVersion()
             root.checkFqCore()
@@ -562,13 +565,14 @@ Item {
     function placeOf(night) { var e = root.venueEntryOf(night), c = e ? Weather.coordsOf(e.d.coords) : null; return c ? { c: c, named: true } : { c: Weather.LISBON, named: false } }
     // The forecast summary for a night occurrence, or null; asks for a fetch when missing or stale.
     function weatherOf(occ, night) {
-        if (!occ || !Weather.inRange(occ.startTime, occ.endTime, root.nowTick)) return null
+        if (!root.privacy.weather || !occ || !Weather.inRange(occ.startTime, occ.endTime, root.nowTick)) return null
         var p = root.placeOf(night || occ), key = Weather.placeKey(p.c), wx = root.weather[key]
         if ((!wx || root.nowTick - (wx.at || 0) > Weather.MAX_AGE_MS) && !root.weatherBusy[key]) Qt.callLater(function () { root.fetchWeather(p.c) })
         return wx && wx.hours ? { sum: Weather.forWindow(wx, occ.startTime, occ.endTime), at: wx.at, named: p.named } : (wx && wx.error ? { error: wx.error } : null)
     }
     // The calendar grid's day icons: Lisbon's forecast (one fetch for every day), within 16 days.
     function dayWeather(date) {
+        if (!root.privacy.weather) return null
         var d = new Date(date); d.setHours(0, 0, 0, 0)
         var t = d.getTime(), now = root.nowTick
         if (t + 86400000 <= now || t >= now + Weather.HORIZON_DAYS * 86400000) return null
@@ -577,9 +581,10 @@ Item {
         return wx && wx.hours ? Weather.dayOf(wx, t) : null
     }
     function fetchWeather(c) {
-        var key = Weather.placeKey(c); if (root.weatherBusy[key]) return
+        var key = Weather.placeKey(c); if (root.weatherBusy[key] || !root.privacy.weather) return
         var b = {}; for (var k in root.weatherBusy) b[k] = root.weatherBusy[k]; b[key] = true; root.weatherBusy = b
-        root.callVia("freequencies_core", "fetchWeather", [c.lat.toFixed(4), c.lon.toFixed(4)], function (r) {
+        var q = Privacy.coarse(c)   // ADR 0021: about 1 km, never the exact door
+        root.callVia("freequencies_core", "fetchWeather", [q.lat.toFixed(2), q.lon.toFixed(2)], function (r) {
             var res = root.j(r, {}), wx = res && res.ok ? Weather.parse(res.body, Date.now()) : null
             var w = {}, now = Date.now()
             for (var k2 in root.weather) if (root.weather[k2] && now - (root.weather[k2].at || 0) < 2 * 86400000) w[k2] = root.weather[k2]
@@ -589,8 +594,26 @@ Item {
             var b2 = {}; for (var k3 in root.weatherBusy) if (k3 !== key) b2[k3] = root.weatherBusy[k3]; root.weatherBusy = b2
         })
     }
-    Timer { interval: 3600000; repeat: true; running: root.ready; onTriggered: root.fetchListings() }
-    Timer { interval: 8000; repeat: false; running: root.ready; onTriggered: root.fetchListings() }
+    // ADR 0021: automatic updates only while "Update the Luma listings every hour" is on; "update now" always works
+    Timer { interval: 3600000; repeat: true; running: root.ready && root.privacy.listings; onTriggered: root.fetchListings() }
+    Timer { interval: 8000; repeat: false; running: root.ready && root.privacy.listings; onTriggered: root.fetchListings() }
+
+    // ── Privacy (ADR 0021): what this computer asks other websites for; kept on this computer ──
+    Settings { id: privacyStore; category: "freequencies-privacy"; property string prefs: "" }
+    property var privacy: Privacy.prefs(privacyStore.prefs)
+    property var shownImages: ({})            // web pictures the person chose to load (this run only)
+    function setPrivacy(k, v) { var p = Privacy.prefs(privacyStore.prefs); p[k] = !!v; privacyStore.prefs = JSON.stringify(p); root.privacy = p }
+    function showImage(u) { var s = {}; for (var k in root.shownImages) s[k] = true; s[String(u)] = true; root.shownImages = s }
+    // A poster linked from another website that isn't loaded yet: its website's name, else "".
+    function posterHeld(night) {
+        var s = Poster.sourceOf(night)
+        return s && s.src && !Privacy.imageAllowed(s.src, root.privacy, root.shownImages) ? (Privacy.hostOf(s.src) || "?") : ""
+    }
+    function desktopNotify(title, body, kind) {
+        var n = Privacy.notifyText(root.privacy, title, body, kind)
+        if (!root.privacy.notifyDetails) n = [Fq.t(n[0]), Fq.t(n[1])]
+        root.callVia("freequencies_core", "notify", n, function () {})
+    }
     // Join the built-in shared calendars this install doesn't have yet (once per run).
     property bool autoJoined: false
     function autoJoin() {
@@ -638,6 +661,25 @@ Item {
     function vote(ev, pollId, choice) { root.putLatest(ev, "vote", { poll: pollId, choice: choice }, Fq.t("Voted"), function (d) { return d.poll === pollId }) }
     // My address on a calendar (who "me" is for votes and ownership).
     function meOn(ev) { var c = ev ? (root.calById(ev.calendarId) || null) : null; return c ? (c.authorAddr || "") : "" }
+    // ── your own entries (ADR 0019): everything you added carries your address as its author, so
+    // you can change or remove it yourself; organisers (editors) can also remove duplicates and spam.
+    function calOfEv(ev) { return ev ? (root.calById(ev.calendarId) || (root.fundingCal && root.fundingCal.id === ev.calendarId ? root.fundingCal : null)) : null }
+    function myAddrsOn(ev) {
+        var c = root.calOfEv(ev)
+        var a = [c ? (c.authorAddr || "") : "", c ? (root.calAddr[c.id] || "") : "", c ? root.addrFor(c) : "", root.myIdentity]
+        return a.filter(function (x) { return !!x })
+    }
+    function isMineOn(ev, author) { return Mine.isMine(author, root.myAddrsOn(ev)) }
+    function canModerate(ev) { return !!ev && root.isEditorOf(root.calOfEv(ev)) }
+    function lookalikesOf(night) { return night ? Mine.lookalikes(night, root.freqNights) : [] }
+    function selectNight(ev) { if (ev) root.selectedNight = { id: ev.id, seriesId: ev.seriesId || ev.id, occ: ev.startTime, calendarId: ev.calendarId, startTime: ev.startTime, endTime: ev.endTime } }
+    function askDeleteNight(occ) {
+        var ev = occ; if (occ && occ.seriesId) { var m = root.eventById(occ.seriesId); if (m) ev = m }
+        if (!ev) return
+        if (!root.canEditEvent(root.calById(ev.calendarId), ev)) { root.notify(Fq.t("Only the person who added this event, or an editor of its calendar, can delete it."), true); return }
+        root.editingEvent = ev; root.editingOcc = null
+        deleteEventPopup.open()
+    }
 
     // ── Alerts (fq/lib/alerts.js, ADR 0015): what changed for me since I last looked, worked out on
     // this computer after each refresh; shown under the bell and, with freequencies_core 0.4.0+, as
@@ -665,8 +707,9 @@ Item {
         alertStore.seen = JSON.stringify(m.seen)
         root.alertList = m.list; root.alertUnread = m.unread
         if (root.alertsDesktop && root.canDesktopNotify && m.fresh.length) {
-            m.fresh.slice(0, 3).forEach(function (x) { root.callVia("freequencies_core", "notify", [root.alertTitle(x), x.body || ""], function () {}) })
-            if (m.fresh.length > 3) root.callVia("freequencies_core", "notify", [Fq.t("Freequencies"), Fq.t("and %1 more", [m.fresh.length - 3])], function () {})
+            var few = root.privacy.notifyDetails ? m.fresh.slice(0, 3) : m.fresh.slice(0, 1)   // without details: one line, no names
+            few.forEach(function (x) { root.desktopNotify(root.alertTitle(x), x.body || "", "alert") })
+            if (m.fresh.length > few.length) root.desktopNotify(Fq.t("Freequencies"), Fq.t("and %1 more", [m.fresh.length - few.length]), "more")
         }
     }
     function alertTitle(x) { return Fq.t(x.title, x.targ || []) }
@@ -677,6 +720,23 @@ Item {
     function openAlert(x) {
         if (x.night) { var ev = root.eventById(x.night); if (ev) root.openOccurrence(ev) }
         else if (x.tab) { root.section = "network"; networkView.tab = x.tab }
+    }
+    readonly property bool canImportImages: root.fqCoreVer !== "" && !root.verLt(root.fqCoreVer, "0.6.0")
+    readonly property bool canOpenLinks: root.fqCoreVer !== "" && !root.verLt(root.fqCoreVer, "0.5.0")
+    // Open a web link (ADR 0019). Basecamp's views can't reliably reach the browser, so ask
+    // freequencies_core (0.5.0+); with an older core, try Qt and also copy the link so it's never lost.
+    function openLink(u) {
+        var url = String(u || "").trim()
+        if (!/^https?:\/\//i.test(url)) { if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(url)) url = "https://" + url; else { root.copyText(url, Fq.t("Not a web link. Copied it instead.")); return } }
+        try { url = encodeURI(decodeURI(url)) } catch (e) { url = encodeURI(url) }
+        var fallback = function () {
+            var ok = false
+            try { ok = Qt.openUrlExternally(url) } catch (e) { ok = false }
+            root.copyText(url, ok ? Fq.t("Opening in your browser. The link is also copied, in case it doesn't open.") : Fq.t("Couldn't open the browser from here. Link copied: paste it in your browser."))
+        }
+        if (!root.canOpenLinks) { fallback(); return }
+        // copied every time too: some Basecamp builds don't let a view reach the browser at all
+        root.callVia("freequencies_core", "openLink", [url], function (r) { var res = root.j(r, {}); if (!(res && res.ok)) fallback(); else root.copyText(url, Fq.t("Opening in your browser. The link is also copied, in case it doesn't open.")) })
     }
     function checkFqCore() { root.callVia("freequencies_core", "coreVersion", [], function (r) { root.fqCoreVer = root.unq(r) }) }
 
@@ -880,6 +940,25 @@ Item {
     readonly property var inviteList: Invites.invitesOf(root.membersAnchor, root.calsById, root.nowTick)
     readonly property var strangers: root.canInvite ? Invites.strangersOf(root.freqCals, root.scalaEvents, root.membersAnchor) : []
     readonly property var openCollectiveCals: Invites.openCals(root.freqCals).filter(function (c) { return Invites.canManage(c, root.addrFor(c)) })
+    // ── you (ADR 0019): your name for the collective, your role, what you added ──
+    function setMyName(name) {
+        var nm = Invites.str(name, 60).trim()
+        if (!nm) { root.notify(Fq.t("Write a name."), true); return }
+        availStore.name = nm
+        var a = root.membersAnchor
+        if (!a) { root.notify(Fq.t("Saved on this computer.")); return }
+        var mine = Invites.arrivalsOf(a).byAuthor[root.addrFor(root.calById(a.calendarId))]
+        root.putLatest(a, "joined", Invites.joinedData(nm, mine ? mine.invite : ""), Fq.t("Name saved. The collective sees it after the next sync."))
+    }
+    function myEventsCount() { return root.freqNights.filter(function (e) { return root.isMineOn(e, e.creatorId) }).length }
+    function myNetCount() {
+        var a = root.networkAnchor; if (!a) return 0
+        var n = 0
+        ;["venue", "gear", "crew", "media", "post", "pool", "answer"].forEach(function (k) { n += Ext.extOf(a, k).filter(function (x) { return root.isMineOn(a, Ext.str(x.author)) }).length })
+        return n
+    }
+    function openWhoYouAre() { root.refreshIdentities(); identitiesPopup.open() }
+    function showOnlyMine() { identitiesPopup.close(); root.section = "network"; networkView.onlyMine = true }
     function myName() { var a = Invites.arrivalsOf(root.membersAnchor).byAuthor[root.addrFor(root.homeCal)]; return (a && a.name) || availStore.name || "" }
     property bool collInviteBusy: false
     // form = { forName, role: member|organiser, days, cals: [calId] }; cb(code, message) on success.
@@ -1517,7 +1596,7 @@ Item {
             root.soonOcc = best
             root.soonVisible = true
             // the same reminder on the desktop, once per occurrence (freequencies_core 0.4.0+)
-            if (root.alertsDesktop && root.canDesktopNotify && root.notifiedOcc !== best.occ) { root.notifiedOcc = best.occ; root.callVia("freequencies_core", "notify", [best.title || "Freequencies", root.soonText], function () {}) }
+            if (root.alertsDesktop && root.canDesktopNotify && root.notifiedOcc !== best.occ) { root.notifiedOcc = best.occ; root.desktopNotify(best.title || "Freequencies", root.soonText, "soon") }
         } else {
             root.soonOcc = best
             root.soonVisible = false
@@ -1585,6 +1664,12 @@ Item {
             MouseArea { id: helpMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: helpPopup.open() }
         }
         Item { implicitWidth: 6 }
+        MText {   // PRIVACY (ADR 0021): what this computer asks other websites for, and who sees what
+            objectName: "privacyButton"
+            text: Fq.t("PRIVACY"); font.pixelSize: 11; color: prMA.containsMouse ? Fq.lime : Fq.faint; font.underline: prMA.containsMouse
+            MouseArea { id: prMA; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: privacyPopup.open() }
+        }
+        Item { implicitWidth: 6 }
         Row {   // language: EN | PT (compact, top right)
             spacing: 6
             Repeater {
@@ -1602,6 +1687,7 @@ Item {
     }
     HelpPopup { id: helpPopup; app: root }
     AlertsPopup { id: alertsPopup; app: root }
+    PrivacyPopup { id: privacyPopup; app: root }
     PeoplePopup { id: peoplePopup; app: root }
     property alias dlgHelp: helpPopup
     property alias dlgPeople: peoplePopup
@@ -1814,7 +1900,7 @@ Item {
                     color: idsMA.containsMouse ? root.cSurface : "transparent"
                     border.width: 1; border.color: Fq.rule
                     MText { anchors.centerIn: parent; text: Fq.t("Who you are"); caps: true; color: root.cSub }
-                    MouseArea { id: idsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.refreshIdentities(); identitiesPopup.open() } }
+                    MouseArea { id: idsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openWhoYouAre() }
                 }
             }
         }
@@ -2372,7 +2458,7 @@ Item {
     function posterSrc(night) {
         var s = Poster.sourceOf(night)
         if (!s) return ""
-        if (s.src) return s.src
+        if (s.src) return Privacy.imageAllowed(s.src, root.privacy, root.shownImages) ? s.src : ""
         if (root.posterPaths[s.cid]) return "file://" + root.posterPaths[s.cid]
         if (!root.posterQueue.some(function (q) { return q.cid === s.cid }) && root.posterCid !== s.cid)
             Qt.callLater(function () { root.posterQueue = root.posterQueue.concat([{ calId: night.calendarId, cid: s.cid, name: s.name }]) })
@@ -2669,7 +2755,16 @@ Item {
     }
     function deleteEvent() { if (editingEvent) deleteEventPopup.open() }   // confirm first (destructive)
     function doDeleteEvent() {
-        if (editingEvent) root.coreAsync("deleteEvent", [editingEvent.id], function () { root.refresh() })
+        var ev = editingEvent
+        if (ev) {
+            if (root.selectedNight && (root.selectedNight.seriesId || root.selectedNight.id) === ev.id) root.selectedNight = null
+            root.coreAsync("deleteEvent", [ev.id], function (r) {
+                var res = root.j(r, null)
+                if (res && res.ok === false) root.notify(Fq.t("Couldn't delete it") + (res.error ? ": " + res.error : ""), true)
+                else root.notify(Fq.t("Deleted “%1”", [ev.title || Fq.t("(untitled)")]))
+                root.refresh()
+            })
+        }
         deleteEventPopup.close(); eventPopup.close(); refresh()
     }
 
@@ -3270,65 +3365,87 @@ Item {
 
     // ── identities popup (loam ADR 0004: service in loam_core, UI here) ────────
     property string newIdentityLabel: ""
+    property bool keysOpen: false          // the key manager is for later; folded by default
     Popup {
         id: identitiesPopup
         anchors.centerIn: Overlay.overlay
-        width: 460; modal: true; padding: Theme.spacing.large
+        width: 540; modal: true; padding: Theme.spacing.large
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
+        onOpened: youName.text = root.myName()
         ColumnLayout {
             width: parent.width; spacing: Theme.spacing.medium
             DText { text: (Fq.t("Who you are")).toUpperCase(); color: root.cText; size: 30 }
-            FText { text: Fq.t("Keys live in loam_core and never leave it. ★ = default for new calendars — tap an identity to make it the default.")
-                color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            Repeater {
-                model: root.identities
+            // you, as the collective sees you
+            RowLayout { Layout.fillWidth: true; spacing: Theme.spacing.small
+                Field { id: youName; objectName: "youName"; Layout.fillWidth: true; placeholderText: Fq.t("Your name, as the collective sees it"); onAccepted: root.setMyName(text) }
+                FqButton { text: Fq.t("Save"); onClicked: root.setMyName(youName.text) } }
+            Repeater { model: root.freqCals
+                delegate: FText { required property var modelData; Layout.fillWidth: true; font.pixelSize: 12; color: root.cSub; textFormat: Text.PlainText
+                    text: (modelData.name || "—") + ": " + Fq.t(Nights.roleOf(modelData) || "viewer") } }
+            RowLayout { Layout.fillWidth: true; spacing: 12
+                FText { Layout.fillWidth: true; font.pixelSize: 12; color: root.cSub; wrapMode: Text.Wrap
+                    text: Fq.t("You added %1 events and %2 things in the Network. You can edit or remove all of them.", [root.myEventsCount(), root.myNetCount()]) }
+                Link { text: Fq.t("see mine →"); onClicked: root.showOnlyMine() } }
+            // there's no server account: what "logging out" means here
+            Sec { label: Fq.t("Leaving and logging out") }
+            FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: root.cText
+                text: Fq.t("There's no account on a server: you are you on this computer, with your keys kept in Loam. To log out, lock Loam in Basecamp: nothing can be signed as you until you unlock it, and changes made meanwhile wait on this computer. To leave a collective's calendar, use ✕ next to it: it goes from this computer, and an organiser can also take you off its members. Someone else on this computer should use their own computer account.") }
+            FText { Layout.fillWidth: true; font.pixelSize: 12; color: root.hd.unlocked ? root.cLime : root.cYellow
+                text: !root.hd.exists ? Fq.t("Loam: no main identity yet (this computer's own key signs).") : root.hd.unlocked ? Fq.t("Loam: unlocked, you're signed in.") : Fq.t("Loam: locked, you're logged out. Unlock it in Basecamp to sign again.") }
+            Sec { label: Fq.t("Keys on this computer"); action: root.keysOpen ? Fq.t("hide") : Fq.t("show"); onAct: root.keysOpen = !root.keysOpen }
+            ColumnLayout { visible: root.keysOpen; Layout.fillWidth: true; spacing: Theme.spacing.medium
+                FText { text: Fq.t("Keys live in loam_core and never leave it. ★ = default for new calendars — tap an identity to make it the default.")
+                    color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Repeater {
+                    model: root.identities
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: Theme.spacing.small
+                        MouseArea {
+                            Layout.fillWidth: true; implicitHeight: idCol.implicitHeight; cursorShape: Qt.PointingHandCursor
+                            onClicked: { root.loamAsync("setDefaultIdentityId", [modelData.id], function () { root.refreshIdentities() }) }
+                            ColumnLayout {
+                                id: idCol; width: parent.width; spacing: 0
+                                FText {
+                                    text: (modelData.id === root.defaultIdentityId ? "★ " : "  ") + modelData.label
+                                          + "  ·  " + (modelData.kind === "keycard" ? "💳 Keycard" : modelData.kind)
+                                    color: root.cText; font.pixelSize: 13
+                                }
+                                FText { text: (modelData.address || "").substring(0, 14) + "…" + (modelData.address || "").slice(-4); color: root.cFaint; font.pixelSize: 12; font.family: "monospace" }
+                            }
+                        }
+                        FqButton {
+                            visible: modelData.kind === "soft"; text: "✎"
+                            onClicked: { root.renameTargetId = modelData.id; renameField.text = modelData.label; idRenamePopup.open() }
+                        }
+                        FqButton {
+                            visible: modelData.kind === "soft" || modelData.kind === "keycard"; text: "✕"
+                            // Guarded: removing an identity you sign calendars with orphans them (you can no
+                            // longer author there). Confirm + warn how many, instead of firing immediately.
+                            onClicked: {
+                                root.idRemoveId = modelData.id; root.idRemoveKind = modelData.kind
+                                root.idRemoveLabel = modelData.label; root.idRemoveAddr = modelData.address || ""
+                                idRemovePopup.open()
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true; Layout.topMargin: Theme.spacing.small; spacing: Theme.spacing.small
+                    Field { id: newIdField; Layout.fillWidth: true; placeholderText: Fq.t("new software identity name"); text: root.newIdentityLabel; onTextChanged: root.newIdentityLabel = text }
+                    FqButton {
+                        text: Fq.t("+ Add")
+                        onClicked: { root.loamAsync("addSoftIdentity", [newIdField.text.trim() || "Identity"], function () { root.refreshIdentities() }); newIdField.text = "" }
+                    }
+                }
+                // Enrol a physical Keycard as a loam identity (loam owns all keycard logic; scala just
+                // triggers it + shows the overlay). One card = one identity across phone + desktop.
                 RowLayout {
                     Layout.fillWidth: true; spacing: Theme.spacing.small
-                    MouseArea {
-                        Layout.fillWidth: true; implicitHeight: idCol.implicitHeight; cursorShape: Qt.PointingHandCursor
-                        onClicked: { root.loamAsync("setDefaultIdentityId", [modelData.id], function () { root.refreshIdentities() }) }
-                        ColumnLayout {
-                            id: idCol; width: parent.width; spacing: 0
-                            FText {
-                                text: (modelData.id === root.defaultIdentityId ? "★ " : "  ") + modelData.label
-                                      + "  ·  " + (modelData.kind === "keycard" ? "💳 Keycard" : modelData.kind)
-                                color: root.cText; font.pixelSize: 13
-                            }
-                            FText { text: (modelData.address || "").substring(0, 14) + "…" + (modelData.address || "").slice(-4); color: root.cFaint; font.pixelSize: 12; font.family: "monospace" }
-                        }
-                    }
+                    Field { id: kcLabelField; Layout.fillWidth: true; placeholderText: Fq.t("Keycard identity name") }
                     FqButton {
-                        visible: modelData.kind === "soft"; text: "✎"
-                        onClicked: { root.renameTargetId = modelData.id; renameField.text = modelData.label; idRenamePopup.open() }
+                        text: Fq.t("💳 Enroll Keycard")
+                        onClicked: { root.coreAsync("enrollKeycard", [kcLabelField.text.trim() || "My Keycard", "scala"]); kcLabelField.text = ""; identitiesPopup.close() }
                     }
-                    FqButton {
-                        visible: modelData.kind === "soft" || modelData.kind === "keycard"; text: "✕"
-                        // Guarded: removing an identity you sign calendars with orphans them (you can no
-                        // longer author there). Confirm + warn how many, instead of firing immediately.
-                        onClicked: {
-                            root.idRemoveId = modelData.id; root.idRemoveKind = modelData.kind
-                            root.idRemoveLabel = modelData.label; root.idRemoveAddr = modelData.address || ""
-                            idRemovePopup.open()
-                        }
-                    }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true; Layout.topMargin: Theme.spacing.small; spacing: Theme.spacing.small
-                Field { id: newIdField; Layout.fillWidth: true; placeholderText: Fq.t("new software identity name"); text: root.newIdentityLabel; onTextChanged: root.newIdentityLabel = text }
-                FqButton {
-                    text: Fq.t("+ Add")
-                    onClicked: { root.loamAsync("addSoftIdentity", [newIdField.text.trim() || "Identity"], function () { root.refreshIdentities() }); newIdField.text = "" }
-                }
-            }
-            // Enrol a physical Keycard as a loam identity (loam owns all keycard logic; scala just
-            // triggers it + shows the overlay). One card = one identity across phone + desktop.
-            RowLayout {
-                Layout.fillWidth: true; spacing: Theme.spacing.small
-                Field { id: kcLabelField; Layout.fillWidth: true; placeholderText: Fq.t("Keycard identity name") }
-                FqButton {
-                    text: Fq.t("💳 Enroll Keycard")
-                    onClicked: { root.coreAsync("enrollKeycard", [kcLabelField.text.trim() || "My Keycard", "scala"]); kcLabelField.text = ""; identitiesPopup.close() }
                 }
             }
             RowLayout {
@@ -4340,16 +4457,19 @@ Item {
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
         ColumnLayout {
             anchors.fill: parent; spacing: Theme.spacing.small
-            DText { text: (Fq.t("Delete calendar?")).toUpperCase(); color: root.cText; size: 30 }
+            readonly property bool owns: !!root.pendingDeleteCal && Nights.roleOf(root.pendingDeleteCal) === "owner"
+            DText { text: (parent.owns ? Fq.t("Delete calendar?") : Fq.t("Leave calendar?")).toUpperCase(); color: root.cText; size: 30 }
             FText {
-                text: Fq.t("Remove \"") + (root.pendingDeleteCal ? (root.pendingDeleteCal.name || "calendar") : "") + Fq.t("\" from this device. Its local events are deleted. Peers who joined keep their own copy.")
+                text: parent.owns
+                    ? Fq.t("Remove \"") + (root.pendingDeleteCal ? (root.pendingDeleteCal.name || "calendar") : "") + Fq.t("\" from this device. Its local events are deleted. Peers who joined keep their own copy.")
+                    : Fq.t("Leave “%1”? It goes from this computer; the others keep it. To come back you'll need a new invite. An organiser can also take you off its members.", [root.pendingDeleteCal ? (root.pendingDeleteCal.name || "") : ""])
                 color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true
             }
             RowLayout {
                 Layout.fillWidth: true; Layout.topMargin: Theme.spacing.small
                 Item { Layout.fillWidth: true }
                 FqButton { text: Fq.t("Cancel"); onClicked: { root.pendingDeleteCal = null; deletePopup.close() } }
-                FqButton { text: Fq.t("Delete"); onClicked: root.deleteCalendar() }
+                FqButton { text: Nights.roleOf(root.pendingDeleteCal) === "owner" ? Fq.t("Delete") : Fq.t("Leave"); onClicked: root.deleteCalendar() }
             }
         }
     }

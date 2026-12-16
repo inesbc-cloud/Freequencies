@@ -17,7 +17,7 @@ ColumnLayout {
     readonly property string sum: Crew.summaryLabel(Crew.summary(crew))
     Layout.fillWidth: true; spacing: 6
 
-    function canUndo(c) { return !!c.checkedIn && ((!!cs.cal && c.checkedIn.author === cs.cal.authorAddr) || cs.app.isEditorOf(cs.cal)) }
+    function canUndo(c) { return !!c.checkedIn && (cs.app.isMineOn(cs.night, c.checkedIn.author) || cs.app.isEditorOf(cs.cal)) }
     function toggleCheckin(c) {
         if (!c.name) return
         if (c.checkedIn) cs.app.deleteItem(cs.night, c.checkedIn.id, "Check-in undone")

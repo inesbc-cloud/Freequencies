@@ -26,7 +26,7 @@ Win {
     function openFor(c) {
         var cal = app.calById(night.calendarId)
         id_ = c ? c.id : ""; contact = c ? c.contact : ""; book = c ? c.book : ""; status = c ? c.status : "asked"
-        canRemove = !!c && ((!!cal && c.author === cal.authorAddr) || app.isEditorOf(cal))
+        canRemove = !!c && (app.isMineOn(night, c.author) || app.isEditorOf(cal))
         query = ""; search.text = ""
         nameIn.text = c ? c.name : ""; roleIn.text = c ? c.role : ""; callIn.text = c ? c.call : ""
         open(); app.loadKith()
