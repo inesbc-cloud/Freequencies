@@ -1,0 +1,54 @@
+# Builds the Linux packages for each published release and attaches them to it,
+# next to the macOS files. Can also be run by hand for an existing tag.
+name: Linux packages for a release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to (for example v0.16.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # freequencies-ui reads freequencies-core through a relative path, so both
+      # are built from the repository root rather than from their own folders.
+      - name: Build freequencies_core
+        run: nix build "git+file://$PWD?dir=freequencies-core#lgx-portable" -L --out-link result-core
+
+      - name: Build freequencies_ui
+        run: nix build "git+file://$PWD?dir=freequencies-ui#lgx-portable" -L --out-link result-ui
+
+      - name: Name the files like the macOS ones
+        run: |
+          mkdir -p dist
+          for part in core ui; do
+            name=$(jq -r .name "freequencies-$part/metadata.json")
+            version=$(jq -r .version "freequencies-$part/metadata.json")
+            cp result-$part/*.lgx "dist/$name-$version-linux-amd64.lgx"
+          done
+          ls -l dist
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.lgx --clobber
