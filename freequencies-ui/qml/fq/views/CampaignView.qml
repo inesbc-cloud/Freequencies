@@ -4,6 +4,8 @@
 // Asset creator on the right template. "This fortnight" lists what's due across every event.
 // Posts are the night's ext kind "post" (#19), shared with everyone organising it; nothing is
 // published from here: copy the caption, post it yourself, tick it.
+// Artist side (ADR 0023): the same planner for your own release, a show you play, or a tour; the
+// run-up counts back from the event's date (release day, the show, the first tour date).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -22,6 +24,11 @@ Rectangle {
     property var app
     color: Fq.ground
     signal makeAsset(string nightId, string tpl, string artist)
+    readonly property bool artistSide: app.promoSide === "artist"
+    property string kind: "release"        // artist side: release / gig / tour
+    // a campaign already built keeps its kind when you add the missing stages
+    readonly property string builtKind: { var ts = posts.map(function (p) { return p.d.tpl }); return ts.indexOf("tour") >= 0 ? "tour" : (ts.indexOf("release") >= 0 || ts.indexOf("outnow") >= 0) ? "release" : ts.indexOf("gig") >= 0 ? "gig" : "" }
+    function build() { if (artistSide) app.planArtistCampaign(night, builtKind || kind, show); else app.planCampaign(night, names, show) }
 
     readonly property double now: app.nowTick
     readonly property double day: 86400000
@@ -72,7 +79,8 @@ Rectangle {
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Fq.line }
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: Fq.s4; spacing: 0
-                DText { text: Fq.t("CAMPAIGNS"); size: 34; color: Fq.text; Layout.bottomMargin: Fq.s3 }
+                DText { text: Fq.t("CAMPAIGNS"); size: 34; color: Fq.text; Layout.bottomMargin: Fq.s2 }
+                SideSwitch { app: cv.app; Layout.fillWidth: true; Layout.bottomMargin: Fq.s3 }
                 Repeater {
                     model: [{ id: "all", t: Fq.t("This fortnight"), sub: cv.fortnight.length ? Fq.t("%1 posts due", [cv.fortnight.length]) : Fq.t("nothing due") }]
                     delegate: Rectangle {
@@ -212,11 +220,20 @@ Rectangle {
                         ColumnLayout {
                             id: emptyCol; x: Fq.s5; y: Fq.s5; width: parent.width - Fq.s5 * 2; spacing: Fq.s3
                             DText { text: Fq.t("NO CAMPAIGN YET"); size: 28 }
-                            FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub
+                            Flow { visible: cv.artistSide; Layout.fillWidth: true; spacing: 6
+                                MText { text: Fq.t("This event is"); color: Fq.faint; height: 28; verticalAlignment: Text.AlignVCenter }
+                                Chip { objectName: "kind_release"; text: Fq.t("My release"); on: cv.kind === "release"; onClicked: cv.kind = "release" }
+                                Chip { text: Fq.t("A show I play"); on: cv.kind === "gig"; onClicked: cv.kind = "gig" }
+                                Chip { text: Fq.t("My tour (first date)"); on: cv.kind === "tour"; onClicked: cv.kind = "tour" } }
+                            FText { visible: cv.artistSide; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub
+                                text: cv.kind === "release" ? Fq.t("Counted back from release day: the announce at T-28, the first single and the mail to radio, blogs and DJs at T-21, the pre-save link and newsletter at T-14, artwork and tracklist at T-7, a snippet two days before, out now on the day, then thank-yous and sharing plays and reviews.")
+                                    : cv.kind === "tour" ? Fq.t("Announce the tour a month before the first date, send the dates to press, a newsletter and a dates story, then for every date a this-week post and a tonight story, and a recap after the last one. The dates are the events after this one in the same calendar, and any with you on the line-up.")
+                                    : Fq.t("Your side of someone else's night: say you're playing two weeks before, share the promoter's post, a tomorrow and a tonight story, and a thank-you the day after.") }
+                            FText { visible: !cv.artistSide; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub
                                 text: Fq.t("Build one and every post gets a date, counted back from the show: listings at T-30, the announce at T-28, posters up, the line-up and newsletter at T-14, one card per artist, tickets and the group chats at T-7, the timetable story the day before, the countdown on the day, and the thank-you after. Change, move or delete any of them.") }
                             RowLayout { spacing: Fq.s2
                                 FqButton { objectName: "buildCampaign"; text: cv.app.campaignBusy ? Fq.t("Building…") : Fq.t("Build the campaign"); primary: true
-                                    enabled: cv.canEdit && !cv.app.campaignBusy; onClicked: cv.app.planCampaign(cv.night, cv.names, cv.show) }
+                                    enabled: cv.canEdit && !cv.app.campaignBusy; onClicked: cv.build() }
                                 FqButton { text: Fq.t("+ One post"); enabled: cv.canEdit; onClicked: cv.addPost() } }
                             MText { visible: !cv.canEdit; text: Fq.t("You can't edit this event's calendar."); color: Fq.warn }
                         }
@@ -227,7 +244,7 @@ Rectangle {
                         MText { Layout.fillWidth: true; color: Fq.faint
                             text: cv.st.next ? Fq.t("Next: %1, %2", [Fq.fmtDateTime(new Date(cv.st.next.d.when), "ddd d MMM hh:mm"), cv.st.next.d.text || ""]) : (cv.st.done === cv.st.total ? Fq.t("Everything's out.") : "") }
                         Link { visible: cv.canEdit; text: Fq.t("+ post"); onClicked: cv.addPost() }
-                        Link { visible: cv.canEdit; text: Fq.t("add missing stages"); tone: Fq.sub; onClicked: cv.app.planCampaign(cv.night, cv.names, cv.show) }
+                        Link { visible: cv.canEdit; text: Fq.t("add missing stages"); tone: Fq.sub; onClicked: cv.build() }
                     }
 
                     Repeater {

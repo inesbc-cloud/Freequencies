@@ -89,3 +89,44 @@ test("campaign: a late start squeezes the run-up into the days left", () => {
   const ann = c.find((p) => p.text.startsWith("Announce")), tk = c.find((p) => p.text.startsWith("Tickets"));
   assert.ok(ann.when <= tk.when);
 });
+
+// ── artist side (ADR 0023) ──
+test("promo artist: templates fill from your name, dates and release", () => {
+  const dates = [{ start: at(2027, 2, 5, 23), city: "Porto", venue: "Maus Hábitos" }, { start: at(2027, 1, 28, 23), city: "Lisboa", venue: "Desterro" }];
+  const f = { me: "Ságat", title: "Raiz", venue: "Desterro", city: "Lisboa", start: at(2027, 1, 28, 23), dates, kind: "ep", lang: "en", extra: "Bandcamp · Spotify" };
+  for (const t of P.ARTIST_ORDER) { const r = P.fill(t, f); assert.ok(r.big, t); assert.ok(P.caption(t, f).length > 5, t); assert.equal(P.sideOf(t), "artist"); }
+  assert.deepEqual(plain(P.fill("tour", f).rows), [["28 JAN", "LISBOA · DESTERRO"], ["5 FEB", "PORTO · MAUS HÁBITOS"]]);
+  assert.equal(P.fill("tour", f).kicker, "SÁGAT");
+  assert.equal(P.fill("release", f).kicker, "SÁGAT · NEW EP");
+  assert.deepEqual(plain(P.fill("release", f).lines), ["OUT 28 JAN"]);
+  assert.deepEqual(plain(P.fill("release", { ...f, lang: "pt" }).lines), ["SAI A 28 JAN"]);
+  assert.deepEqual(plain(P.fill("outnow", { ...f, lang: "pt" }).lines), ["JÁ SAIU"]);
+  assert.equal(P.fill("gig", f).kicker, "SÁGAT · PLAYING");
+  assert.equal(P.fill("tour", {}).kicker, "ARTIST NAME");
+  assert.match(P.caption("release", { ...f, lang: "pt" }), /^Novo EP: Raiz\./);
+  assert.match(P.caption("tour", f), /28 Jan  Lisboa, Desterro/);
+  assert.equal(P.sideOf("announce"), "promoter");
+  assert.deepEqual(plain(P.orderOf("promoter")), plain(P.TEMPLATE_ORDER));
+  assert.equal(P.fileName("release", "", "Ságat", "feed"), "sagat-release-feed.png");
+});
+test("promo artist: release, show and tour run-ups", () => {
+  const rel = P.artistCampaign("release", { title: "Raiz", startTime: at(2027, 3, 1, 0) }, [], [], at(2027, 1, 1, 9));
+  assert.equal(rel[0].text, "Announce the release: Raiz"); assert.equal(rel[0].tpl, "release");
+  const out = rel.find(p => p.tpl === "outnow"); assert.equal(new Date(out.when).getDate(), 1);
+  assert.ok(rel.some(p => p.when > at(2027, 3, 1, 0)), "after-release posts");
+  const gig = P.artistCampaign("gig", { title: "Noite", startTime: at(2027, 3, 1, 23) }, [], [{ d: { text: "Tonight: Noite" } }], at(2027, 1, 1, 9));
+  assert.ok(!gig.some(p => p.text === "Tonight: Noite"), "skips what's planned");
+  const d1 = at(2027, 3, 1, 23), d2 = at(2027, 3, 8, 23);
+  const tour = P.artistCampaign("tour", { title: "Tour", startTime: d1 }, [{ start: d2, city: "Porto" }, { start: d1, city: "Lisboa" }], [], at(2027, 1, 1, 9));
+  const tn = tour.find(p => p.text === "Tonight: Porto"); assert.equal(new Date(tn.when).getDate(), 8);
+  const wk = tour.find(p => p.text === "This week: Porto"); assert.equal(new Date(wk.when).getDate(), 5);
+  const ty = tour.find(p => p.tpl === "athanks"); assert.equal(new Date(ty.when).getDate(), 9);
+  assert.equal(P.artistCampaign("gig", {}, [], [], 0).length, 0);
+});
+test("promo artist: dates typed by hand", () => {
+  const r = P.parseDates("28/01 Lisboa, Desterro\nnot a date\n5.2.2027 - Porto\n03/12 Braga", at(2026, 12, 16, 10));
+  assert.equal(r.length, 3);
+  assert.equal(new Date(r[0].start).getFullYear(), 2027); assert.equal(r[0].city, "Lisboa"); assert.equal(r[0].venue, "Desterro");
+  assert.equal(r[1].city, "Porto"); assert.equal(new Date(r[1].start).getMonth(), 1);
+  assert.equal(new Date(r[2].start).getFullYear(), 2027, "a past day goes to next year");
+});

@@ -2,6 +2,9 @@
 // caption to paste alongside. Four short steps (event, template, words, look); words and look fold
 // away once the event fills them. Photos and logos stay on your computer; nothing is uploaded.
 // Dating the posts is the Campaign planner's job (CampaignView.qml).
+// Two sides (ADR 0023): Promoter makes a night's posts; Artist makes your own (tour dates, a show
+// you play, a release, out now, a new mix, bookings open, thank you) from your artist name, the
+// events you're on the line-up of, and dates you type.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -29,6 +32,14 @@ Rectangle {
     property bool band: false
     property string ticket: "onsale"
     property string artist: ""
+    readonly property string side: app.promoSide
+    readonly property bool artistSide: side === "artist"
+    property string kind: "ep"             // artist side: single / ep / album / mixtape
+    onSideChanged: { if (Promo.sideOf(ps.tpl) !== ps.side) ps.tpl = Promo.orderOf(ps.side)[0]; ps.nightId = ""; ps.noEvent = false; titleIn.text = "" }
+    // artist side: the event is used for a show or a thank-you; the other templates are about you
+    readonly property bool usesEvent: !artistSide || tpl === "gig" || tpl === "athanks"
+    readonly property var myGigs: app.myGigs(now - 7 * 86400000)
+    readonly property var myDates: app.datesOf(myGigs).concat(Promo.parseDates(datesIn.text, now))
     property var photos: ({})            // artist name (or "") → file url; kept on this computer (Settings)
     Settings { id: saved; category: "freequencies-promo"; property string logo: ""; property string logoText: ""; property string photos: "{}" }
     Component.onCompleted: { try { ps.photos = JSON.parse(saved.photos) || {} } catch (e) { ps.photos = {} } }
@@ -54,18 +65,23 @@ Rectangle {
     readonly property var nights: app.events.filter(function (n) { return n.calendarId !== "fq-listings" && String(n.id).indexOf("pub-") !== 0 && n.startTime > now - 7 * 86400000 })
                                     .sort(function (a, b) { return a.startTime - b.startTime })
     property bool noEvent: false
-    readonly property var night: noEvent ? null : ((nightId ? app.eventById(nightId) : null) || (nights.length ? nights[0] : null))
+    readonly property var night: noEvent ? null : ((nightId ? app.eventById(nightId) : null) || (artistSide ? (myGigs.length ? myGigs[0] : null) : (nights.length ? nights[0] : null)))
+    readonly property var eventNight: usesEvent ? night : null
     readonly property var times: dateIn.text.trim() ? Details.timesOf(dateIn.text, startIn.text || "22:00", endIn.text) : null
     readonly property var manualLineup: Details.parseLineup(lineupIn.text).map(function (n) { return { name: n, set: "" } })
     readonly property var lineup: manualLineup.length ? manualLineup : night ? Lineup.lineupOf(night).filter(function (b) { return b.status !== "cancelled" })
                                           .map(function (b) { return { name: app.kithName(b), set: b.set } }) : []
     readonly property string curArtist: artist !== "" ? artist : (lineup.length ? lineup[0].name : "")
     readonly property var det: night ? Details.detailsOf(night) : ({})
-    readonly property var filled: Promo.fill(tpl, {
+    readonly property var artistF: ({
+        me: app.artistName, title: titleIn.text !== "" ? titleIn.text : (eventNight ? eventNight.title : ""), kind: kind, dates: myDates, lang: lang, extra: extraIn.text,
+        venue: venueIn.text.trim() !== "" ? venueIn.text.trim() : (eventNight ? (Nights.fieldOf(eventNight, "venue") || eventNight.location || "") : ""),
+        start: times && !times.error ? times.start : (eventNight ? eventNight.startTime : undefined), end: times && !times.error ? times.end : (eventNight ? eventNight.endTime : undefined) })
+    readonly property var filled: artistSide ? Promo.fill(tpl, artistF) : Promo.fill(tpl, {
         title: titleIn.text !== "" ? titleIn.text : (night ? night.title : ""), venue: venueIn.text.trim() !== "" ? venueIn.text.trim() : (night ? (Nights.fieldOf(night, "venue") || night.location || "") : ""),
         start: times && !times.error ? times.start : (night ? night.startTime : undefined), end: times && !times.error ? times.end : (night ? night.endTime : undefined), lineup: lineup,
         artist: curArtist, extra: extraIn.text, ticket: ticket, price: priceIn.text !== "" ? priceIn.text : Details.priceLabel(det), lang: lang, now: now })
-    readonly property string photoKey: tpl === "artist" ? curArtist : ""
+    readonly property string photoKey: artistSide ? "me:" + app.artistName : tpl === "artist" ? curArtist : ""
 
     function save(path) {
         canvas.grabToImage(function (res) {
@@ -92,15 +108,17 @@ Rectangle {
 
     // Open it from the campaign planner: this event, this template (and artist).
     function openFor(nid, t, who) {
+        if (t && Promo.TEMPLATES[t] && Promo.sideOf(t) !== app.promoSide) app.setPromoSide(Promo.sideOf(t))
         noEvent = false; nightId = nid || ""; artist = who || ""; titleIn.text = ""
         if (t && Promo.TEMPLATES[t]) tpl = t
     }
-    readonly property string captionText: Promo.caption(tpl, {
+    readonly property string captionText: artistSide ? Promo.caption(tpl, artistF) : Promo.caption(tpl, {
         title: titleIn.text !== "" ? titleIn.text : (night ? night.title : ""), venue: venueIn.text.trim() || (night ? (Nights.fieldOf(night, "venue") || night.location || "") : ""),
         start: times && !times.error ? times.start : (night ? night.startTime : undefined), end: times && !times.error ? times.end : (night ? night.endTime : undefined),
         lineup: lineup, artist: curArtist, extra: extraIn.text, ticket: ticket, price: priceIn.text !== "" ? priceIn.text : Details.priceLabel(det), lang: lang })
     function saveOne() {
-        saveDialog.currentFile = "file://" + StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace(/^file:\/\//, "") + "/" + Promo.fileName(ps.tpl, titleIn.text || (ps.night ? ps.night.title : ""), ps.curArtist, ps.size)
+        saveDialog.currentFile = "file://" + StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace(/^file:\/\//, "") + "/" + (ps.artistSide ? Promo.fileName(ps.tpl, ps.artistF.title, ps.app.artistName, ps.size)
+                                                                                                                : Promo.fileName(ps.tpl, titleIn.text || (ps.night ? ps.night.title : ""), ps.curArtist, ps.size))
         saveDialog.open()
     }
 
@@ -134,7 +152,7 @@ Rectangle {
                     delegate: Chip { required property var modelData; text: Fq.t(Promo.SIZES[modelData].label); on: ps.size === modelData; onClicked: ps.size = modelData } }
                 Item { implicitWidth: Fq.s3 }
                 FqButton { objectName: "promoSave"; text: Fq.t("Download PNG"); primary: true; enabled: !batchTimer.running; onClicked: ps.saveOne() }
-                FqButton { visible: ps.tpl === "artist" && ps.lineup.length > 1; enabled: !batchTimer.running
+                FqButton { visible: !ps.artistSide && ps.tpl === "artist" && ps.lineup.length > 1; enabled: !batchTimer.running
                     text: batchTimer.running ? Fq.t("Saving ") + ps.batch.length + Fq.t(" left…") : Fq.t("All %1 cards", [ps.lineup.length]); onClicked: folderDialog.open() }
             }
         }
@@ -151,7 +169,29 @@ Rectangle {
                     id: ctl
                     width: parent.width - 8; spacing: Fq.s1
 
+                    SideSwitch { app: ps.app; Layout.fillWidth: true; Layout.bottomMargin: Fq.s2 }
+                    FText { visible: ps.artistSide; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: Fq.fsSmall
+                        text: Fq.t("For your own news as an artist: tour dates, a show you're playing, a release. Your dates come from the events you're on the line-up of, plus any you type.") }
+
                     Fold {
+                        visible: ps.artistSide
+                        step: "01"; label: Fq.t("You"); open: true
+                        summary: ps.app.artistName
+                        Label_ { text: Fq.t("Your artist name (kept for next time)") }
+                        Field { objectName: "artistName"; Layout.fillWidth: true; text: ps.app.artistName; placeholderText: Fq.t("e.g. DJ Um"); onEditingFinished: ps.app.setArtistName(text.trim()) }
+                        Label_ { visible: ps.usesEvent; text: Fq.t("The show") }
+                        Flow { visible: ps.usesEvent; Layout.fillWidth: true; spacing: 6
+                            Repeater { model: ps.myGigs.slice(0, 8)
+                                delegate: Chip { required property int index; readonly property var n: ps.myGigs[index]
+                                    text: Fq.fmtDate(new Date(n.startTime), "dd.MM") + "  " + (n.title || "").slice(0, 24); on: !!ps.night && ps.night.id === n.id
+                                    onClicked: { ps.noEvent = false; ps.nightId = n.id; titleIn.text = "" } } }
+                            Chip { text: Fq.t("None, I'll type it"); on: ps.noEvent || !ps.night; onClicked: ps.noEvent = !ps.noEvent } }
+                        MText { visible: ps.usesEvent && !ps.myGigs.length; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint
+                            text: Fq.t("No upcoming events with %1 on the line-up. Type the show below.", [ps.app.artistName || Fq.t("your name")]) }
+                    }
+
+                    Fold {
+                        visible: !ps.artistSide
                         step: "01"; label: Fq.t("Event"); open: true
                         summary: ps.night ? Fq.fmtDate(new Date(ps.night.startTime), "dd.MM") + " " + ps.night.title : Fq.t("typed by hand")
                         Flow { Layout.fillWidth: true; spacing: 6
@@ -166,16 +206,36 @@ Rectangle {
                         step: "02"; label: Fq.t("Template"); open: true
                         summary: Fq.t(Promo.TEMPLATES[ps.tpl].label)
                         Flow { Layout.fillWidth: true; spacing: 6
-                            Repeater { model: Promo.TEMPLATE_ORDER
+                            Repeater { model: Promo.orderOf(ps.side)
                                 delegate: Chip { required property var modelData; text: Fq.t(Promo.TEMPLATES[modelData].label); on: ps.tpl === modelData; onClicked: ps.tpl = modelData } } }
                         FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: Fq.fsSmall; text: Fq.t(Promo.TEMPLATES[ps.tpl].blurb) }
                         ColumnLayout {
-                            visible: ps.tpl === "artist"; Layout.fillWidth: true; spacing: 6
+                            visible: !ps.artistSide && ps.tpl === "artist"; Layout.fillWidth: true; spacing: 6
                             Label_ { text: Fq.t("Artist") }
                             Flow { Layout.fillWidth: true; spacing: 6
                                 Repeater { model: ps.lineup
                                     delegate: Chip { required property var modelData; text: modelData.name; on: ps.curArtist === modelData.name; onClicked: ps.artist = modelData.name } } }
                             Field { Layout.fillWidth: true; placeholderText: Fq.t("Or type an artist name"); onTextEdited: ps.artist = text }
+                        }
+                        Flow {
+                            visible: ps.tpl === "release" || ps.tpl === "outnow"; Layout.fillWidth: true; spacing: 6
+                            Chip { text: Fq.t("Single"); on: ps.kind === "single"; onClicked: ps.kind = "single" }
+                            Chip { text: "EP"; on: ps.kind === "ep"; onClicked: ps.kind = "ep" }
+                            Chip { text: Fq.t("Album"); on: ps.kind === "album"; onClicked: ps.kind = "album" }
+                            Chip { text: Fq.t("Mixtape"); on: ps.kind === "mixtape"; onClicked: ps.kind = "mixtape" } }
+                        ColumnLayout {
+                            visible: ps.tpl === "tour" || ps.tpl === "booking"; Layout.fillWidth: true; spacing: 4
+                            Label_ { text: ps.tpl === "booking" ? Fq.t("Free dates, one per line") : Fq.t("Dates") }
+                            Repeater { model: ps.app.datesOf(ps.myGigs)
+                                delegate: MText { required property var modelData; visible: ps.tpl === "tour"; Layout.fillWidth: true; elide: Text.ElideRight; color: Fq.sub
+                                    text: Fq.fmtDate(new Date(modelData.start), "dd.MM") + "  " + [modelData.venue, modelData.title].filter(function (x) { return !!x }).join(" · ") } }
+                            TextArea {
+                                id: datesIn; objectName: "datesIn"; Layout.fillWidth: true; Layout.preferredHeight: 84; wrapMode: TextEdit.Wrap
+                                color: Fq.text; placeholderTextColor: Fq.faint; font.pixelSize: 13; font.family: Fq.body; selectByMouse: true
+                                placeholderText: Fq.t("One per line, e.g.\n28/01 Lisboa, Desterro\n05/02 Porto, Maus Hábitos")
+                                background: Rectangle { color: Fq.mantle; border.width: 1; border.color: datesIn.activeFocus ? Fq.lime : Fq.rule } }
+                            MText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint
+                                text: ps.tpl === "tour" ? Fq.t("Events with you on the line-up come in by themselves; add the rest here.") : Fq.t("Only the dates you type here.") }
                         }
                         Flow {
                             visible: ps.tpl === "tickets"; Layout.fillWidth: true; spacing: 6
@@ -189,26 +249,33 @@ Rectangle {
                         id: wordsFold
                         step: "03"; label: Fq.t("Words")
                         // filled in from the event: folded until you want to change something
-                        open: ps.noEvent || !ps.night
-                        summary: ps.night && !ps.noEvent ? Fq.t("from the event") : ""
-                        Label_ { text: Fq.t("Name of the event") }
-                        Field { id: titleIn; Layout.fillWidth: true; placeholderText: ps.night ? ps.night.title : Fq.t("What's the event called?") }
+                        open: ps.artistSide ? !ps.eventNight : (ps.noEvent || !ps.night)
+                        summary: ps.eventNight && !ps.noEvent ? Fq.t("from the event") : ""
+                        Label_ { text: !ps.artistSide ? Fq.t("Name of the event") : ps.tpl === "release" || ps.tpl === "outnow" ? Fq.t("Title of the release")
+                                     : ps.tpl === "mix" ? Fq.t("Name of the mix or show") : ps.tpl === "tour" ? Fq.t("Name of the tour (optional)") : Fq.t("Name of the night") }
+                        Field { id: titleIn; objectName: "promoTitle"; Layout.fillWidth: true; placeholderText: ps.eventNight ? ps.eventNight.title : ps.artistSide ? Fq.t("Type it here") : Fq.t("What's the event called?") }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 8
-                            ColumnLayout { Layout.fillWidth: true; spacing: 4; Label_ { text: Fq.t("Date") }
-                                Field { id: dateIn; Layout.fillWidth: true; placeholderText: ps.night ? Fq.fmtDate(new Date(ps.night.startTime), "dd/MM/yyyy") : "17/12/2026" } }
-                            ColumnLayout { spacing: 4; Label_ { text: Fq.t("Starts") } Field { id: startIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.startTime), "hh:mm") : "22:00" } }
-                            ColumnLayout { spacing: 4; Label_ { text: Fq.t("Ends") } Field { id: endIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.endTime), "hh:mm") : "04:00" } }
+                            visible: !ps.artistSide || ps.tpl === "gig" || ps.tpl === "release" || ps.tpl === "athanks"
+                            ColumnLayout { Layout.fillWidth: true; spacing: 4; Label_ { text: ps.tpl === "release" ? Fq.t("Release date") : Fq.t("Date") }
+                                Field { id: dateIn; objectName: "promoDate"; Layout.fillWidth: true; placeholderText: ps.night ? Fq.fmtDate(new Date(ps.night.startTime), "dd/MM/yyyy") : "17/12/2026" } }
+                            ColumnLayout { visible: ps.tpl !== "release"; spacing: 4; Label_ { text: Fq.t("Starts") } Field { id: startIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.startTime), "hh:mm") : "22:00" } }
+                            ColumnLayout { visible: ps.tpl !== "release"; spacing: 4; Label_ { text: Fq.t("Ends") } Field { id: endIn; Layout.preferredWidth: 76; placeholderText: ps.night ? Fq.fmtTime(new Date(ps.night.endTime), "hh:mm") : "04:00" } }
                         }
                         FText { visible: !!ps.times && !!ps.times.error; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.warn; font.pixelSize: Fq.fsSmall; text: ps.times && ps.times.error ? Fq.t(ps.times.error) : "" }
-                        Label_ { text: Fq.t("Venue") }
-                        Field { id: venueIn; Layout.fillWidth: true; placeholderText: ps.night ? (Nights.fieldOf(ps.night, "venue") || ps.night.location || Fq.t("Where it happens")) : Fq.t("Where it happens") }
-                        Label_ { text: Fq.t("Line-up") }
-                        Field { id: lineupIn; Layout.fillWidth: true; placeholderText: ps.lineup.length && !ps.manualLineup.length ? ps.lineup.map(function (b) { return b.name }).join(", ") : Fq.t("Names, separated by commas (optional)") }
+                        Label_ { visible: !ps.artistSide || ps.usesEvent; text: Fq.t("Venue") }
+                        Field { id: venueIn; visible: !ps.artistSide || ps.usesEvent; Layout.fillWidth: true; placeholderText: ps.night ? (Nights.fieldOf(ps.night, "venue") || ps.night.location || Fq.t("Where it happens")) : Fq.t("Where it happens") }
+                        Label_ { visible: !ps.artistSide; text: Fq.t("Line-up") }
+                        Field { id: lineupIn; visible: !ps.artistSide; Layout.fillWidth: true; placeholderText: ps.lineup.length && !ps.manualLineup.length ? ps.lineup.map(function (b) { return b.name }).join(", ") : Fq.t("Names, separated by commas (optional)") }
                         Label_ { visible: ps.tpl === "tickets"; text: Fq.t("Price") }
                         Field { id: priceIn; visible: ps.tpl === "tickets"; Layout.fillWidth: true; placeholderText: Details.priceLabel(ps.det) || Fq.t("Price, e.g. 8 EUR at the door") }
                         Label_ { text: Fq.t("Extra line (optional)") }
-                        Field { id: extraIn; Layout.fillWidth: true; placeholderText: ps.tpl === "thanks" ? Fq.t("e.g. see you in January") : Fq.t("e.g. live from the studio") }
+                        Field { id: extraIn; Layout.fillWidth: true
+                            placeholderText: ps.tpl === "thanks" || ps.tpl === "athanks" ? Fq.t("e.g. see you in January")
+                                           : ps.tpl === "release" || ps.tpl === "outnow" ? Fq.t("e.g. on Bandcamp and Spotify, label name")
+                                           : ps.tpl === "mix" ? Fq.t("e.g. for Rádio Quântica, link in bio")
+                                           : ps.tpl === "booking" ? Fq.t("e.g. bookings@yourname.com")
+                                           : ps.tpl === "tour" ? Fq.t("e.g. tickets at the link in bio") : Fq.t("e.g. live from the studio") }
                     }
 
                     Fold {
@@ -218,7 +285,7 @@ Rectangle {
                         Rectangle {   // photo: stays on this computer
                             Layout.fillWidth: true; Layout.preferredHeight: 64; color: phm.containsMouse ? Fq.surface : "transparent"; border.width: 1; border.color: Fq.rule
                             Column { anchors.centerIn: parent; spacing: 2
-                                FText { anchors.horizontalCenter: parent.horizontalCenter; text: ps.photos[ps.photoKey] ? Fq.t("Change photo") : (ps.tpl === "artist" ? Fq.t("Choose a photo of ") + (ps.curArtist || Fq.t("the artist")) : Fq.t("Choose photo")); font.weight: Font.Medium }
+                                FText { anchors.horizontalCenter: parent.horizontalCenter; text: ps.photos[ps.photoKey] ? Fq.t("Change photo") : (ps.artistSide ? Fq.t("Choose a photo of you") : ps.tpl === "artist" ? Fq.t("Choose a photo of ") + (ps.curArtist || Fq.t("the artist")) : Fq.t("Choose photo")); font.weight: Font.Medium }
                                 MText { anchors.horizontalCenter: parent.horizontalCenter; text: Fq.t("It stays on your computer."); color: Fq.faint } }
                             MouseArea { id: phm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: photoDialog.open() }
                         }

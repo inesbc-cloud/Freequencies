@@ -18,6 +18,7 @@
         <file>fq/ColourBar.qml</file>
         <file>fq/Sec.qml</file>
         <file>fq/Chip.qml</file>
+        <file>fq/SideSwitch.qml</file>
         <file>fq/Badge.qml</file>
         <file>fq/Link.qml</file>
         <file>fq/OwnLinks.qml</file>

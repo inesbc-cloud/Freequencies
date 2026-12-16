@@ -31,6 +31,7 @@ import "fq/lib/details.js" as Details
 import "fq/lib/funding.js" as Funding
 import "fq/lib/production.js" as Production
 import "fq/lib/promo.js" as Promo
+import "fq/lib/lineup.js" as Lineup
 import "fq/lib/listings.js" as Listings
 import "fq/lib/deal.js" as Deal
 import "fq/lib/network.js" as Network
@@ -490,9 +491,35 @@ Item {
     // ── Promo studio (fq/views/PromoView.qml): plan the campaign into the social planner ──
     property bool campaignBusy: false
     function openCampaign(night) { if (night) campaignView.pickedId = night.seriesId || night.id; root.section = "campaign" }
+    // Promo has two sides (ADR 0023): Promoter (a night's campaign) and Artist (your own tour
+    // dates, shows and releases). The side and your artist name are kept on this computer.
+    Settings { id: promoSideStore; category: "freequencies-promo-side"; property string side: "promoter"; property string me: "" }
+    readonly property string promoSide: promoSideStore.side === "artist" ? "artist" : "promoter"
+    function setPromoSide(s) { promoSideStore.side = s === "artist" ? "artist" : "promoter" }
+    readonly property string artistName: promoSideStore.me || root.myName()
+    function setArtistName(n) { promoSideStore.me = n }
+    // Upcoming events with you on the line-up (by your artist name): your dates.
+    function myGigs(fromMs) {
+        var me = root.artistName.trim().toLowerCase(); if (!me) return []
+        return root.events.filter(function (n) { return n.startTime >= fromMs && String(n.id).indexOf("pub-") !== 0
+            && Lineup.lineupOf(n).some(function (b) { return b.status !== "cancelled" && root.kithName(b).trim().toLowerCase() === me }) })
+            .sort(function (a, b) { return a.startTime - b.startTime })
+    }
+    function datesOf(ns) { return ns.map(function (n) { return { start: n.startTime, title: n.title || "", venue: Nights.fieldOf(n, "venue") || n.location || "", city: "" } }) }
+    function planArtistCampaign(night, kind, show) {
+        if (!night || root.campaignBusy) return
+        var start = show || night.startTime
+        // a tour's dates: the events after this one in the same calendar (four months), and any with you on the line-up
+        var seen = {}, ns = root.myGigs(start - 86400000).concat(root.events.filter(function (n) { return n.calendarId === night.calendarId && n.startTime >= start - 3600000 && n.startTime < start + 120 * 86400000 }))
+            .filter(function (n) { if (seen[n.id]) return false; seen[n.id] = true; return true })
+        var posts = Promo.artistCampaign(kind, { title: night.title, startTime: start }, root.datesOf(ns), Checklist.postsOf(night), Date.now())
+        root.postCampaign(night, posts)
+    }
     function planCampaign(night, names, show) {   // show: the date to count back from (a series' next one)
         if (!night || root.campaignBusy) return
-        var posts = Promo.campaign({ title: night.title, startTime: show || night.startTime }, names, Checklist.postsOf(night), Date.now())
+        root.postCampaign(night, Promo.campaign({ title: night.title, startTime: show || night.startTime }, names, Checklist.postsOf(night), Date.now()))
+    }
+    function postCampaign(night, posts) {
         if (!posts.length) { root.notify(Fq.t("The campaign is already in the planner.")); return }
         root.campaignBusy = true
         var left = posts.length
