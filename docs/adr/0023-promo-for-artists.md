@@ -26,7 +26,9 @@ bookings) and should find the app as useful as promoters do.
   the event is close, stages already planned are skipped.
 - Promoter side is unchanged.
 
-## Next for artists (not built yet, for Ines to choose)
+## Next for artists
+
+Ideas 1–4 were chosen and built as the Artist kit (ADR 0024); 5 was declined.
 
 1. Artist profile / EPK page from the Artist pool entry: bio, photos, links, tech rider, fee
    range, exported as one PDF/link to send to promoters.

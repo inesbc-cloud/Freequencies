@@ -505,6 +505,17 @@ Item {
             && Lineup.lineupOf(n).some(function (b) { return b.status !== "cancelled" && root.kithName(b).trim().toLowerCase() === me }) })
             .sort(function (a, b) { return a.startTime - b.startTime })
     }
+    // Your bookings (with fee and status) on events with you on the line-up, for the Artist kit (ADR 0024).
+    function myBookings(fromMs) {
+        var me = root.artistName.trim().toLowerCase(), out = []; if (!me) return out
+        root.events.forEach(function (n) {
+            if (n.startTime < fromMs || String(n.id).indexOf("pub-") === 0) return
+            Lineup.lineupOf(n).forEach(function (b) { if (root.kithName(b).trim().toLowerCase() === me)
+                out.push({ id: n.id + ":" + b.id, start: n.startTime, title: n.title || "", venue: Nights.fieldOf(n, "venue") || n.location || "",
+                           fee: b.fee, currency: b.currency || "EUR", status: b.status, nightId: n.id }) })
+        })
+        return out
+    }
     function datesOf(ns) { return ns.map(function (n) { return { start: n.startTime, title: n.title || "", venue: Nights.fieldOf(n, "venue") || n.location || "", city: "" } }) }
     function planArtistCampaign(night, kind, show) {
         if (!night || root.campaignBusy) return
@@ -799,7 +810,7 @@ Item {
     property bool showFilters: false          // the calendar's filter and colour rows, folded by default
     readonly property string group: section === "calendar" || section === "production" || section === "reports" ? "events"
                                   : section === "network" || section === "resources" ? "community"
-                                  : section === "campaign" ? "promo" : section
+                                  : section === "campaign" || section === "artistkit" ? "promo" : section
     function showCalendar(mode) { root.section = "calendar"; if (mode) root.calMode = mode }
     function openOccurrence(occ) {
         if (!occ) return
@@ -1667,7 +1678,8 @@ Item {
         // the app's sections (ADR 0012): four tabs; Events and Community have a second row
         subTabs: root.group === "events" ? [{ k: "calendar", l: Fq.t("Calendar") }, { k: "reports", l: Fq.t("Reports") }]   // an event's plan opens from the event (ADR 0018)
                : root.group === "community" ? [{ k: "network", l: Fq.t("Network") }, { k: "resources", l: Fq.t("Resources") }]
-               : root.group === "promo" ? [{ k: "promo", l: Fq.t("Asset creator") }, { k: "campaign", l: Fq.t("Campaign planner") }] : []
+               : root.group === "promo" ? [{ k: "promo", l: Fq.t("Asset creator") }, { k: "campaign", l: Fq.t("Campaign planner") },
+                                           { k: "artistkit", l: Fq.t("Artist kit") + (artistKit.rvTodo > 0 ? "  (" + artistKit.rvTodo + ")" : "") }] : []
         subCur: root.section === "production" ? "calendar" : root.section
         onSubPicked: function (k) { if (k === "calendar") root.showCalendar(""); else root.section = k }
         onOverdueClicked: root.section = "home"
@@ -1779,6 +1791,12 @@ Item {
         id: promoView
         visible: root.section === "promo"; app: root
         anchors.top: fqHeader.bottom; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+    }
+    ArtistKitView {
+        id: artistKit
+        visible: root.section === "artistkit"; app: root
+        anchors.top: fqHeader.bottom; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        onMakeFreeDates: function (lines) { promoView.openFreeDates(lines); root.section = "promo" }
     }
     CampaignView {
         id: campaignView

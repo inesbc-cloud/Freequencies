@@ -74,7 +74,7 @@ Rectangle {
     readonly property string curArtist: artist !== "" ? artist : (lineup.length ? lineup[0].name : "")
     readonly property var det: night ? Details.detailsOf(night) : ({})
     readonly property var artistF: ({
-        me: app.artistName, title: titleIn.text !== "" ? titleIn.text : (eventNight ? eventNight.title : ""), kind: kind, dates: myDates, lang: lang, extra: extraIn.text,
+        me: app.artistName, title: titleIn.text !== "" ? titleIn.text : (eventNight ? eventNight.title : ""), kind: kind, dates: tpl === "booking" ? Promo.parseDates(datesIn.text, now) : myDates, lang: lang, extra: extraIn.text,
         venue: venueIn.text.trim() !== "" ? venueIn.text.trim() : (eventNight ? (Nights.fieldOf(eventNight, "venue") || eventNight.location || "") : ""),
         start: times && !times.error ? times.start : (eventNight ? eventNight.startTime : undefined), end: times && !times.error ? times.end : (eventNight ? eventNight.endTime : undefined) })
     readonly property var filled: artistSide ? Promo.fill(tpl, artistF) : Promo.fill(tpl, {
@@ -106,6 +106,11 @@ Rectangle {
     }
     function urlPath(u) { return decodeURIComponent(String(u).replace(/^file:\/\//, "")) }
 
+    // From the Artist kit: the Bookings open image with your free days typed in.
+    function openFreeDates(lines) {
+        if (app.promoSide !== "artist") app.setPromoSide("artist")
+        tpl = "booking"; datesIn.text = lines.join("\n")
+    }
     // Open it from the campaign planner: this event, this template (and artist).
     function openFor(nid, t, who) {
         if (t && Promo.TEMPLATES[t] && Promo.sideOf(t) !== app.promoSide) app.setPromoSide(Promo.sideOf(t))

@@ -130,7 +130,7 @@ function fillArtist(tpl, f) {
     var w = W(f.lang), me = up(f.me) || (f.lang === "pt" ? "NOME ARTÍSTICO" : "ARTIST NAME"), title = up(f.title), venue = up(f.venue)
     var extra = Ext.str(f.extra).trim(), when = whenLine(f.start, f.end, f.lang)
     var dates = (f.dates || []).filter(function (x) { return x && typeof x.start === "number" }).slice().sort(function (a, b) { return a.start - b.start })
-    var rows = dates.map(function (x) { return [dayMonth(x.start, f.lang), [up(x.city), up(x.venue)].filter(function (y) { return !!y }).join(" · ") || "TBA"] })
+    var rows = dates.map(function (x) { return [dayMonth(x.start, f.lang), [up(x.city), up(x.venue)].filter(function (y) { return !!y }).join(" · ") || (tpl === "booking" ? "" : "TBA")] })
     if (tpl === "tour") return { kicker: me, big: title || w.tour, lines: [], rows: rows.length ? rows : [["28 NOV", "LISBOA · VENUE"], ["05 DEC", "PORTO · VENUE"]], foot: extra }
     if (tpl === "gig") return { kicker: me + " · " + w.playing, big: title || venue || (f.lang === "pt" ? "NOME DA NOITE" : "NAME OF THE NIGHT"),
                                 lines: title && venue ? [venue] : [], rows: [], foot: [when, up(f.city)].concat(extra ? [extra] : []).filter(function (x) { return !!x }).join("\n") }
