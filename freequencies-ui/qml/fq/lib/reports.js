@@ -42,7 +42,7 @@ function eventResult(ev) {
 // evs: the collective's events (masters, one per occurrence for series) in [from, to).
 function yearReport(evs, from, to) {
     var r = { events: 0, cancelled: 0, audience: 0, income: 0, costs: 0, profit: 0, cur: "EUR",
-              artists: 0, local: 0, wnb: 0, first: 0, free: 0, accessible: 0, venues: 0, crew: 0, paidArtists: 0 }
+              artists: 0, local: 0, wnb: 0, first: 0, emerging: 0, veteran: 0, free: 0, accessible: 0, venues: 0, crew: 0, paidArtists: 0 }
     var seenA = {}, seenV = {}, seenC = {}
     for (var i = 0; i < (evs || []).length; i++) {
         var e = evs[i]
@@ -64,6 +64,8 @@ function yearReport(evs, from, to) {
                 if (d.local === true) r.local++
                 if (d.wnb === true) r.wnb++
                 if (d.first === true) r.first++
+                if (d.emerging === true) r.emerging++
+                if (d.veteran === true) r.veteran++
             }
             if (b.fee !== null && b.fee > 0) r.paidArtists++
         }
@@ -94,6 +96,8 @@ function applicationText(r, who, period, tr) {
         [tr("Lisbon-based artists"), r.local + " (" + pct(r.local, r.artists) + ")"],
         [tr("Women and non-binary artists"), r.wnb + " (" + pct(r.wnb, r.artists) + ")"],
         [tr("First-time performers"), r.first + " (" + pct(r.first, r.artists) + ")"],
+        [tr("Emerging artists (2 years or less)"), r.emerging + " (" + pct(r.emerging, r.artists) + ")"],
+        [tr("Veteran artists (10 years or more)"), r.veteran + " (" + pct(r.veteran, r.artists) + ")"],
         [tr("Free events"), r.free], [tr("Events with accessibility measures"), r.accessible], [tr("Venues"), r.venues], [tr("Crew"), r.crew]
     ]
     return lines.join(" ") + "\n\n" + table.map(function (row) { return row[0] + ": " + row[1] }).join("\n")
@@ -188,7 +192,7 @@ function foldName(s) {
 function artists(evs, from, to, poolEntries) {
     var xs = counted(evs, from, to), pool = {}
     ;(poolEntries || []).forEach(function (p) { var k = foldName(p.d && p.d.name); if (k) pool[k] = p.d })
-    var seen = {}, r = { artists: 0, bookings: 0, paid: 0, unpaid: 0, fees: 0, cur: "EUR", local: 0, wnb: 0, first: 0, inPool: 0, groups: {}, repeat: 0, top: [] }
+    var seen = {}, r = { artists: 0, bookings: 0, paid: 0, unpaid: 0, fees: 0, cur: "EUR", local: 0, wnb: 0, first: 0, emerging: 0, veteran: 0, inPool: 0, groups: {}, repeat: 0, top: [] }
     var times = {}
     xs.forEach(function (e) {
         Lineup.lineupOf(e).forEach(function (b) {
@@ -202,6 +206,8 @@ function artists(evs, from, to, poolEntries) {
             if (b.local) r.local++
             if (b.wnb) r.wnb++
             if (b.first) r.first++
+            if (b.emerging) r.emerging++
+            if (b.veteran) r.veteran++
             var pd = pool[foldName(b.name)]
             if (pd) {
                 r.inPool++

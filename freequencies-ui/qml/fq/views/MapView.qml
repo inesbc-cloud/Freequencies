@@ -100,6 +100,7 @@ ColumnLayout {
                         text: mv.cur ? [mv.cur.area, mv.cur.outdoor === "Yes" ? Fq.t("outdoors") : mv.cur.outdoor === "Partly" ? Fq.t("partly outdoors") : ""].filter(function (x) { return !!x }).join(" · ") : "" }
                     RowLayout { visible: !!mv.cur; spacing: 14
                         Link { visible: !!mv.cur && mv.cur.lat !== null; text: Fq.t("OpenStreetMap ↗"); onClicked: Fq.openLink(MapLib.osm(mv.cur.lat, mv.cur.lon)) }
+                        Link { visible: !!mv.cur && mv.cur.lat !== null; text: Fq.t("copy link"); tone: Fq.faint; onClicked: mv.app.copyText(MapLib.osm(mv.cur.lat, mv.cur.lon)) }
                         Link { visible: !!mv.cur && mv.app.isMineOn(mv.anchor, mv.cur.author); text: Fq.t("edit"); tone: Fq.faint
                             onClicked: { var v = Network.list(mv.anchor, "venue").filter(function (x) { return x.id === mv.cur.id })[0]; if (v) mv.netPopup.openFor("venue", v, null) } } }
                     Repeater { model: mv.cur ? mv.cur.nights : mv.r.placed.concat(mv.r.unplaced).filter(function (p) { return p.nights.length > 0 }).reduce(function (a, p) { return a.concat(p.nights) }, []).concat(mv.r.elsewhere).sort(function (a, b) { return a.startTime - b.startTime }).slice(0, 30)

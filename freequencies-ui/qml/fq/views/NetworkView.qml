@@ -1,7 +1,8 @@
 // Network: what collectives share with each other in Lisboa — a community board (looking for,
 // offering, selling, buying, swaps), a venue directory, a gear library, a crew pool, and polls
 // (quick votes and "when can you?"), an artist pool and a map (ADR 0015). One place, one search box.
-// Six tabs since ADR 0018: Notice board · People (artists | crew) · Venues (list | map) · Gear · Press · Polls.
+// Tabs since ADR 0018/0022: Notice board · People (artists | crew) · Venues (list | map) ·
+// Trocas (offers & needs | gear to lend) · Press · Polls · Ideas for the app.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -16,8 +17,9 @@ Item {
     id: nv
     objectName: "networkView"
     property var app
-    property string tab: "board"             // board | pool | venues | map | gear | crew | media | polls
-    readonly property string group: tab === "pool" || tab === "crew" ? "people" : tab === "map" ? "venues" : tab
+    property string tab: "board"             // board | pool | venues | map | aid | gear | crew | media | polls | ideas
+    readonly property string group: tab === "pool" || tab === "crew" ? "people" : tab === "map" ? "venues" : tab === "aid" || tab === "gear" ? "trocas" : tab
+    property string aidKind: ""              // "" | offer | need (ADR 0022)
     property string beat: ""
     property string postType: ""
     property string postTopic: ""
@@ -41,6 +43,15 @@ Item {
     readonly property var media: Network.search(Network.list(anchor, "media"), query).filter(function (m) { return (!nv.beat || (m.d.beats || []).indexOf(nv.beat) >= 0) && (!nv.onlyMine || nv.mine(m)) })
     readonly property var avails: anchor ? Network.availsOf(anchor) : []
     readonly property var board: anchor ? own(Network.search(Network.boardOf(anchor, postType, postTopic, today), query)) : []
+    readonly property var aid: anchor ? own(Network.search(Network.aidOf(anchor, aidKind, today), query)) : []
+    // ideas for the app (ADR 0022): one vote per person; only organisers' Planned/Done counts
+    function organiser(a) { var c = nv.anchor ? nv.app.calOfEv(nv.anchor) : null; if (!c || !a) return false; if (c.owner === a) return true; var r = (c.roles || {})[a]; return r === "editor" || r === "admin" }
+    readonly property var ideas: anchor ? own(Network.search(Network.ideasOf(anchor, function (a) { return nv.app.isMineOn(nv.anchor, a) }, nv.organiser), query)) : []
+    function vote(idea) {
+        if (idea.myVote) nv.app.deleteNet(idea.myVote)
+        else nv.app.postNet("idea-vote", { idea: idea.id }, "", Fq.t("Vote counted"))
+    }
+    function setStatus(idea, st) { nv.app.postNet("idea-status", { idea: idea.id, status: st }, "", Fq.t("Saved")) }
     readonly property var usedVenues: app.venuesInUse
     readonly property var missing: Network.missingVenues(usedVenues, Network.list(anchor, "venue"))
     property alias dlgNet: netPopup
@@ -57,18 +68,20 @@ Item {
                 Layout.fillWidth: true; spacing: 10
                 DText { text: Fq.t("NETWORK"); size: 40; color: Fq.text }
                 Item { Layout.fillWidth: true }
-                // six tabs (ADR 0018): People = artist pool + crew pool, Venues = list + map
-                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "people", l: "People", first: "pool" }, { k: "venues", l: "Venues" }, { k: "gear", l: "Gear" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }]
+                // tabs (ADR 0018/0022): People = artists + crew, Venues = list + map, Trocas = offers & needs + gear
+                Repeater { model: [{ k: "board", l: "Notice board" }, { k: "people", l: "People", first: "pool" }, { k: "venues", l: "Venues" }, { k: "trocas", l: "Mutual aid", first: "aid" }, { k: "media", l: "Press" }, { k: "polls", l: "Polls" }, { k: "ideas", l: "Ideas for the app" }]
                     delegate: Chip { required property var modelData; objectName: "netTab_" + modelData.k; text: Fq.t(modelData.l); on: nv.group === modelData.k
                         onClicked: { if (nv.group !== modelData.k) nv.tab = modelData.first || modelData.k; nv.query = ""; search.text = "" } } }
             }
             Flow {
-                visible: !!nv.anchor && (nv.group === "people" || nv.group === "venues"); Layout.fillWidth: true; spacing: 6
-                Repeater { model: nv.group === "people" ? [{ k: "pool", l: "Artists" }, { k: "crew", l: "Crew" }] : [{ k: "venues", l: "List" }, { k: "map", l: "Map" }]
+                visible: !!nv.anchor && (nv.group === "people" || nv.group === "venues" || nv.group === "trocas"); Layout.fillWidth: true; spacing: 6
+                Repeater { model: nv.group === "people" ? [{ k: "pool", l: "Artists" }, { k: "crew", l: "Crew" }] : nv.group === "trocas" ? [{ k: "aid", l: "Offers & needs" }, { k: "gear", l: "Gear to lend" }] : [{ k: "venues", l: "List" }, { k: "map", l: "Map" }]
                     delegate: Chip { required property var modelData; text: Fq.t(modelData.l); accent: Fq.acid; on: nv.tab === modelData.k; onClicked: nv.tab = modelData.k } }
             }
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
-                text: Fq.t("Shared between every collective in the Lisboa calendar: a board for finding bandmates, selling gear and swapping skills; venues you know, gear you can lend, people who can work a shift.") }
+                text: nv.group === "trocas" ? Fq.t("Mutual aid: give what you can, ask for what you need. No money, no ratings, nobody keeps score. Offer a skill, a hand, a lift or a lend; ask without explaining yourself. Write to the person directly, and mark it done when it's sorted.")
+                    : nv.group === "ideas" ? Fq.t("This app is made by the people who use it. Suggest what would help you, and vote for the ideas you want too (one vote each, you can take it back). The most wanted ideas go first in the next update.")
+                    : Fq.t("Shared between every collective in the Lisboa calendar: a board for finding bandmates, selling gear and swapping skills; venues you know, gear you can lend, people who can work a shift.") }
 
             // not set up
             Rectangle {
@@ -88,8 +101,9 @@ Item {
                     visible: nv.tab !== "polls" && nv.tab !== "map"; onTextChanged: nv.query = text }
                 Item { visible: nv.tab === "polls" || nv.tab === "map"; Layout.fillWidth: true }
                 Chip { objectName: "onlyMine"; visible: nv.tab !== "polls" && nv.tab !== "map"; text: Fq.t("Only mine"); on: nv.onlyMine; onClicked: nv.onlyMine = !nv.onlyMine }
-                FqButton { visible: nv.tab !== "pool"; primary: true; text: nv.tab === "map" ? Fq.t("+ Venue") : nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
-                    onClicked: netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "venues" || nv.tab === "map" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
+                FqButton { visible: nv.tab === "aid"; text: Fq.t("+ Ask for help"); onClicked: netPopup.openFor("post", null, null, {}, { type: "Looking for", topic: "Skills" }) }
+                FqButton { visible: nv.tab !== "pool"; primary: true; text: nv.tab === "aid" ? Fq.t("+ Offer") : nv.tab === "ideas" ? Fq.t("+ Idea") : nv.tab === "map" ? Fq.t("+ Venue") : nv.tab === "media" ? Fq.t("+ Media contact") : nv.tab === "board" ? Fq.t("+ Post") : nv.tab === "venues" ? Fq.t("+ Venue") : nv.tab === "gear" ? Fq.t("+ Gear") : nv.tab === "crew" ? Fq.t("+ Join the crew pool") : Fq.t("+ Poll")
+                    onClicked: nv.tab === "aid" ? netPopup.openFor("post", null, null, {}, { type: "Offering", topic: "Skills" }) : netPopup.openFor(nv.tab === "board" ? "post" : nv.tab === "ideas" ? "idea" : nv.tab === "venues" || nv.tab === "map" ? "venue" : nv.tab === "polls" ? "poll" : nv.tab, null, null) }
             }
 
             // ── board ──
@@ -102,8 +116,14 @@ Item {
                     delegate: Chip { required property var modelData; text: Fq.t(modelData); accent: Fq.acid; on: nv.postTopic === modelData; onClicked: nv.postTopic = (nv.postTopic === modelData ? "" : modelData) } } }
             FText { visible: !!nv.anchor && nv.tab === "board" && nv.board.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
                 text: nv.query || nv.postType || nv.postTopic ? Fq.t("Nothing matches.") : Fq.t("Nothing on the board yet. Looking for a drummer, selling a synth, or offering a DJ set in exchange for decor? Post it.") }
+            // ── trocas: the board's offers, needs and swaps without money, same cards (ADR 0022) ──
+            Flow { visible: !!nv.anchor && nv.tab === "aid"; Layout.fillWidth: true; spacing: 6
+                Repeater { model: [{ k: "", l: "Everything" }, { k: "offer", l: "On offer" }, { k: "need", l: "Needed" }]
+                    delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: nv.aidKind === modelData.k; onClicked: nv.aidKind = modelData.k } } }
+            FText { visible: !!nv.anchor && nv.tab === "aid" && nv.aid.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
+                text: nv.query || nv.aidKind ? Fq.t("Nothing matches.") : Fq.t("Nothing here yet. Can you fix a cable, lend a van, teach Ableton, cook for a crew? Offer it. Need a hand? Ask, it's what this is for.") }
             Repeater {
-                model: nv.tab === "board" && nv.anchor ? nv.board : []
+                model: nv.anchor ? (nv.tab === "board" ? nv.board : nv.tab === "aid" ? nv.aid : []) : []
                 delegate: Rectangle {
                     id: bp
                     required property var modelData
@@ -268,6 +288,47 @@ Item {
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nv.app.copyText(mc.d.contact) } }
                             FText { visible: !!mc.d.notes; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 12; textFormat: Text.PlainText; maximumLineCount: 3; elide: Text.ElideRight; text: mc.d.notes || "" }
                             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11; textFormat: Text.PlainText; text: Fq.t("Source: %1", [Fq.t(mc.d.source || "—")]) }
+                        }
+                    }
+                }
+            }
+
+            // ── ideas for the app (ADR 0022) ──
+            FText { visible: !!nv.anchor && nv.tab === "ideas" && nv.ideas.length === 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 13
+                text: nv.query ? Fq.t("Nothing matches.") : Fq.t("No ideas yet. What's missing? What gets in your way? Write it in a line.") }
+            Repeater {
+                model: nv.tab === "ideas" && nv.anchor ? nv.ideas : []
+                delegate: Rectangle {
+                    id: ic
+                    objectName: "idea_" + index
+                    required property var modelData
+                    required property int index
+                    readonly property var d: modelData.d
+                    readonly property bool mine: nv.mine(modelData)
+                    Layout.fillWidth: true; Layout.preferredHeight: icr.implicitHeight + 22; color: Fq.mantle; border.width: Fq.bw; border.color: Fq.line
+                    opacity: modelData.status === "Done" ? 0.6 : 1
+                    RowLayout { id: icr; x: 14; y: 11; width: parent.width - 28; spacing: 14
+                        // the vote: a big count you can press, again to take it back
+                        Rectangle {
+                            objectName: "ideaVote"
+                            Layout.preferredWidth: 58; Layout.preferredHeight: 58; Layout.alignment: Qt.AlignTop
+                            color: ic.modelData.myVote ? Fq.acid : "transparent"; border.width: Fq.bw; border.color: ic.modelData.myVote ? Fq.acid : Fq.line
+                            Column { anchors.centerIn: parent; spacing: 0
+                                DText { anchors.horizontalCenter: parent.horizontalCenter; text: "▲ " + ic.modelData.votes; size: 22; color: ic.modelData.myVote ? Fq.ink : Fq.text }
+                                MText { anchors.horizontalCenter: parent.horizontalCenter; text: ic.modelData.myVote ? Fq.t("voted") : Fq.t("vote"); font.pixelSize: 10; color: ic.modelData.myVote ? Fq.ink : Fq.sub } }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; enabled: ic.modelData.status !== "Done"; onClicked: nv.vote(ic.modelData) }
+                        }
+                        ColumnLayout { Layout.fillWidth: true; spacing: 4
+                            RowLayout { Layout.fillWidth: true; spacing: 8
+                                FText { Layout.fillWidth: true; font.pixelSize: 15; font.bold: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: ic.d.title || "" }
+                                Badge { visible: ic.modelData.status !== "Open"; text: Fq.t(ic.modelData.status === "Planned" ? "planned" : "done"); tone: ic.modelData.status === "Planned" ? Fq.lime : Fq.faint }
+                                OwnLinks { mine: ic.mine; mod: nv.canMod; onEdit: netPopup.openFor("idea", ic.modelData, null); onRemove: nv.askRemove(ic.modelData, ic.d.title) } }
+                            FText { visible: !!ic.d.text; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; color: Fq.sub; textFormat: Text.PlainText; text: ic.d.text || "" }
+                            RowLayout { visible: nv.canMod; spacing: 14
+                                MText { text: Fq.t("organisers:"); font.pixelSize: 11; color: Fq.faint }
+                                Repeater { model: Network.IDEA_STATUS
+                                    delegate: Link { required property var modelData; visible: modelData !== ic.modelData.status; text: Fq.t(modelData === "Open" ? "reopen" : modelData === "Planned" ? "mark planned" : "mark done"); tone: Fq.faint
+                                        onClicked: nv.setStatus(ic.modelData, modelData) } } }
                         }
                     }
                 }

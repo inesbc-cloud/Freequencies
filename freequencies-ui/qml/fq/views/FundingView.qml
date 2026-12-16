@@ -146,6 +146,7 @@ Flickable {
                         Flow {
                             Layout.fillWidth: true; Layout.topMargin: 3; spacing: 14
                             Link { text: Fq.t("open ↗"); onClicked: Fq.openLink(lc.d.url) }
+                            Link { text: Fq.t("copy link"); tone: Fq.faint; onClicked: fv.app.copyText(lc.d.url) }
                             OwnLinks { mine: fv.app.isMineOn(fv.anchor, lc.modelData.author); mod: fv.app.canModerate(fv.anchor); onEdit: fundPopup.openFor("fund-link", lc.modelData); onRemove: fv.askRemove(lc.modelData, lc.d.name) }
                         }
                     }

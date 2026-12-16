@@ -50,14 +50,14 @@ test("plan: the event's own sections aren't shown twice; next milestone", () => 
   assert.equal(P.nextMilestone(night).task, "Reveal");
 });
 
-test("screens: no Production tab, no Day/Timeline buttons, six Network tabs, picker waits for typing", () => {
+test("screens: no Production tab, no Day/Timeline buttons, seven Network tabs (ADR 0022 adds Ideas, Gear folds into Trocas), picker waits for typing", () => {
   const v = qml("FreequenciesView.qml");
   assert.ok(!/k: "production", l: Fq.t\("Production"\)/.test(v));
   assert.ok(!/\{ m: "day", t: "Day" \}/.test(v) && !/\{ m: "timeline", t: "Timeline" \}/.test(v));
   assert.ok(/PlanSection/.test(qml("fq/NightPanel.qml")));
   const n = qml("fq/views/NetworkView.qml");
   const tabs = /model: \[(\{ k: "board"[^\]]*)\]/.exec(n)[1].match(/k: "/g).length;
-  assert.equal(tabs, 6);
+  assert.equal(tabs, 7);
   assert.ok(/if \(!q\) return out/.test(qml("fq/popups/ArtistPopup.qml")));
   assert.ok(!/Deal calculator/.test(qml("fq/views/ReportsView.qml")));
   assert.ok(!fs.existsSync(path.join(here, "../qml/fq/views/AnalyticsView.qml")));

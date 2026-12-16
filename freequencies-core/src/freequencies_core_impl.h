@@ -37,4 +37,11 @@ public:
     /// 2048 bytes; the address goes to the program as one argument, never through a shell. At most
     /// 20 a minute. JSON: {"ok":true} or {"ok":false,"error":…}.
     std::string openLink(const std::string& url);
+    /// Make a picture the view can show and save (Promo photos): copies the image the person chose
+    /// into Freequencies' own folder on this computer (never uploaded), as a JPEG at most 2400 px
+    /// on its long side, so HEIC photos and very large files work too (macOS `sips`; elsewhere
+    /// JPEG/PNG are copied as they are). The path must be an absolute path to an existing file
+    /// with an image extension; it goes to the program as an argument, never through a shell.
+    /// JSON: {"ok":true,"path":"/…/photos/<name>.jpg"} or {"ok":false,"error":…}.
+    std::string importImage(const std::string& path);
 };

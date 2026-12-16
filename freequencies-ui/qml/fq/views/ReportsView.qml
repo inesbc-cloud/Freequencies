@@ -194,6 +194,8 @@ Rectangle {
                     Fact { l: Fq.t("Lisbon-based artists"); v: rv.ar.local + " (" + rv.pc(rv.ar.artists ? rv.ar.local / rv.ar.artists : null) + ")" }
                     Fact { l: Fq.t("Women and non-binary artists"); v: rv.ar.wnb + " (" + rv.pc(rv.ar.artists ? rv.ar.wnb / rv.ar.artists : null) + ")" }
                     Fact { l: Fq.t("First-time performers"); v: rv.ar.first + " (" + rv.pc(rv.ar.artists ? rv.ar.first / rv.ar.artists : null) + ")" }
+                    Fact { l: Fq.t("Emerging (2 years or less)"); v: rv.ar.emerging + " (" + rv.pc(rv.ar.artists ? rv.ar.emerging / rv.ar.artists : null) + ")" }
+                    Fact { l: Fq.t("Veteran (10 years or more)"); v: rv.ar.veteran + " (" + rv.pc(rv.ar.artists ? rv.ar.veteran / rv.ar.artists : null) + ")" }
                     Fact { l: Fq.t("Booked 3 times or more"); v: String(rv.ar.repeat) } }
                 FText { visible: rv.ar.top.length > 0; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText
                     text: Fq.t("Most booked: %1. Room for someone new?", [rv.ar.top.map(function (x) { return x.name + " (" + x.n + ")" }).join(", ")]) }
@@ -241,13 +243,15 @@ Rectangle {
                     Fact { l: Fq.t("Lisbon-based artists"); v: String(rv.yr.local) }
                     Fact { l: Fq.t("Women and non-binary artists"); v: String(rv.yr.wnb) }
                     Fact { l: Fq.t("First-time performers"); v: String(rv.yr.first) }
+                    Fact { l: Fq.t("Emerging artists (2 years or less)"); v: String(rv.yr.emerging) }
+                    Fact { l: Fq.t("Veteran artists (10 years or more)"); v: String(rv.yr.veteran) }
                     Fact { l: Fq.t("Free events"); v: String(rv.yr.free) }
                     Fact { l: Fq.t("Events with accessibility measures"); v: String(rv.yr.accessible) }
                     Fact { l: Fq.t("Venues"); v: String(rv.yr.venues) }
                     Fact { l: Fq.t("Crew"); v: String(rv.yr.crew) }
                     Fact { l: Fq.t("Income from grants and support"); v: rv.m(rv.ov.inBy["Grants and support"] || 0) } }
                 FText { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.faint; font.pixelSize: 11
-                    text: Fq.t("Artist numbers come from the optional tick-boxes in each booking (Lisbon-based, woman or non-binary, first time on stage).") }
+                    text: Fq.t("Artist numbers come from the optional tick-boxes in each booking (Lisbon-based, woman or non-binary, first time on stage, emerging, veteran).") }
                 RowLayout { spacing: 10
                     FqButton { primary: true; text: Fq.t("Copy for an application")
                         onClicked: rv.app.copyText(Reports.applicationText(rv.yr, rv.cal ? rv.cal.name : "", String(rv.year), Fq.t), Fq.t("Text copied: paste it into the application.")) }

@@ -721,6 +721,7 @@ Item {
         if (x.night) { var ev = root.eventById(x.night); if (ev) root.openOccurrence(ev) }
         else if (x.tab) { root.section = "network"; networkView.tab = x.tab }
     }
+    readonly property bool canImportImages: root.fqCoreVer !== "" && !root.verLt(root.fqCoreVer, "0.6.0")
     readonly property bool canOpenLinks: root.fqCoreVer !== "" && !root.verLt(root.fqCoreVer, "0.5.0")
     // Open a web link (ADR 0019). Basecamp's views can't reliably reach the browser, so ask
     // freequencies_core (0.5.0+); with an older core, try Qt and also copy the link so it's never lost.
@@ -734,7 +735,8 @@ Item {
             root.copyText(url, ok ? Fq.t("Opening in your browser. The link is also copied, in case it doesn't open.") : Fq.t("Couldn't open the browser from here. Link copied: paste it in your browser."))
         }
         if (!root.canOpenLinks) { fallback(); return }
-        root.callVia("freequencies_core", "openLink", [url], function (r) { var res = root.j(r, {}); if (!(res && res.ok)) fallback() })
+        // copied every time too: some Basecamp builds don't let a view reach the browser at all
+        root.callVia("freequencies_core", "openLink", [url], function (r) { var res = root.j(r, {}); if (!(res && res.ok)) fallback(); else root.copyText(url, Fq.t("Opening in your browser. The link is also copied, in case it doesn't open.")) })
     }
     function checkFqCore() { root.callVia("freequencies_core", "coreVersion", [], function (r) { root.fqCoreVer = root.unq(r) }) }
 

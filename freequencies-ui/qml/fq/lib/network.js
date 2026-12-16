@@ -13,8 +13,10 @@
 //   "answer"  a reply under a post               { post, text }
 //   "avail"   an availability poll (also on any event)   { q, options: [..], closes }
 //   "avail-ans" one person's answer, newest per person   { avail, name, yes: [i..], maybe: [i..] }
+//   "idea"    a suggestion for the app itself (ADR 0022) { title, text }; "idea-vote" { idea } one per
+//             person; "idea-status" { idea, status: Open|Planned|Done } from organisers, newest wins
 //   "pool"    an artist in the inclusive artist pool (they add themselves; ADR 0015; logic in pool.js)
-//             { name, pronouns, does: [..], genres, based, links, contact, fee, open: [..], gigs, self: [..], words, access, consent: [..], updated }
+//             { name, pronouns, does: [..], genres, based, links, contact, fee, open: [..], gigs, since, self: [..], words, access, consent: [..], updated }
 // Scala lets only an item's author change it, so each person edits what they added.
 // Pure, no Qt.
 .import "ext.js" as Ext
@@ -86,11 +88,12 @@ var SPECS = {
                                        f("contact", "Contact", "text"), f("until", "Until (date, optional)", "date"), f("status", "Status", "pick", POST_STATUS)],
              need: ["type", "title"] },
     answer: { t: "Reply", fields: [f("text", "Your reply", "long")], need: ["text"] },
+    idea:  { t: "Idea for the app", fields: [f("title", "Your idea, in a line", "text"), f("text", "What it would help with (optional)", "long")], need: ["title"] },
     pool:  { t: "Artist pool", fields: [f("name", "Artist / project name", "text"), f("pronouns", "Pronouns (optional)", "text"),
                                         f("does", "What you do", "multi", POOL_DOES), f("genres", "Sounds / genres", "text"), f("based", "Based in", "text"),
                                         f("links", "Where to hear you (a link or handle)", "text"), f("contact", "Booking contact", "text"),
                                         f("fee", "Fee (optional: a range, or 'ask me')", "text"), f("open", "Open to", "multi", POOL_OPEN),
-                                        f("gigs", "Gigs so far", "pick", POOL_GIGS),
+                                        f("gigs", "Gigs so far", "pick", POOL_GIGS), f("since", "Playing since (year, optional)", "num"),
                                         f("self", "How you describe yourself (optional)", "multi", POOL_SELF),
                                         f("words", "In your own words (optional)", "long"), f("access", "Access needs a promoter should plan for (optional)", "long"),
                                         f("consent", "Consent", "multi", [POOL_CONSENT])],
@@ -123,6 +126,7 @@ function clean(kind, cells) {
     for (var j = 0; j < spec.need.length; j++) if (d[spec.need[j]] === undefined) return { error: "Fill in: %1", arg: spec.fields.filter(function (x) { return x.k === spec.need[j] })[0].l }
     if (kind === "poll" && d.options.length < 2) return { error: "A poll needs at least two options." }
     if (kind === "post" && d.status === undefined) d.status = "Open"
+    if (kind === "pool" && d.since !== undefined && (d.since < 1950 || d.since > 2100)) return { error: "Playing since: a year like 2019." }
     if (kind === "venue" && d.coords !== undefined && !/^\s*-?\d{1,2}(\.\d+)?\s*[,;\s]\s*-?\d{1,3}(\.\d+)?\s*$/.test(d.coords)) return { error: "Coordinates look like 38.7139, -9.1334." }
     return { data: d }
 }
@@ -236,4 +240,35 @@ function availCycle(mine, i) {
     if (y >= 0) { yes.splice(y, 1); maybe.push(i) } else if (m >= 0) maybe.splice(m, 1); else yes.push(i)
     yes.sort(function (a, b) { return a - b }); maybe.sort(function (a, b) { return a - b })
     return { yes: yes, maybe: maybe }
+}
+
+// ── Ideas for the app (ADR 0022): people suggest, everyone votes once per idea, the most wanted
+// go first in the next update. My vote is an item I can take back; organisers mark Planned / Done.
+var IDEA_STATUS = ["Open", "Planned", "Done"]
+function ideasOf(anchor, isMine, canSetStatus) {
+    var votes = {}, myVote = {}, status = {}
+    Ext.extOf(anchor, "idea-vote").forEach(function (x) {
+        var d = Ext.dataOf(x), id = Ext.str(d.idea), a = Ext.str(x.author); if (!id || !a) return
+        ;(votes[id] = votes[id] || {})[a] = true
+        if (isMine && isMine(a)) myVote[id] = Ext.str(x.id)
+    })
+    Ext.extOf(anchor, "idea-status").slice().sort(function (a, b) { return Ext.wallOf(a) - Ext.wallOf(b) }).forEach(function (x) {
+        var d = Ext.dataOf(x); if (IDEA_STATUS.indexOf(d.status) < 0) return
+        if (!canSetStatus || canSetStatus(Ext.str(x.author))) status[Ext.str(d.idea)] = d.status
+    })
+    var order = { Planned: 0, Open: 1, Done: 2 }
+    return Ext.itemsOf(anchor, "idea").filter(function (x) { return !!Ext.str(x.d.title) }).map(function (x) {
+        return { id: x.id, author: x.author, d: x.d, votes: Object.keys(votes[x.id] || {}).length, myVote: myVote[x.id] || "", status: status[x.id] || "Open" }
+    }).sort(function (a, b) { return (order[a.status] - order[b.status]) || (b.votes - a.votes) || Ext.str(a.d.title).localeCompare(Ext.str(b.d.title)) })
+}
+
+// ── Trocas / mutual aid (ADR 0022): the board's offers, needs and swaps where no money changes
+// hands, next to the gear library. Same posts as the Notice board: one place to write, two views.
+var AID_TYPES = ["Offering", "Looking for", "Swap"]
+function isAid(d) { return !!d && AID_TYPES.indexOf(d.type) >= 0 && !Ext.str(d.price) }
+function aidOf(anchor, kind, today) {
+    // kind: "" all | "offer" (Offering + Swap) | "need" (Looking for)
+    return boardOf(anchor, "", "", today).filter(function (p) {
+        return isAid(p.d) && (!kind || (kind === "need" ? p.d.type === "Looking for" : p.d.type !== "Looking for"))
+    })
 }

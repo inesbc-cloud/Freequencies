@@ -23,6 +23,13 @@ function withSelf(x) {
     var d = {}; for (var k in x.d) d[k] = x.d[k]; d.self = Network.poolSelf(x.d.self)
     return { id: x.id, author: x.author, d: d }
 }
+// Emerging (playing 2 years or less) / Veteran (10 years or more), from the year they gave (ADR 0022).
+var STAGES = ["Emerging", "Veteran"]
+function stageOf(since, year) {
+    var s = Number(since), y = Number(year); if (!isFinite(s) || !isFinite(y) || s < 1950 || s > y) return ""
+    return y - s <= 2 ? "Emerging" : y - s >= 10 ? "Veteran" : ""
+}
+function yearOf(today) { var m = /^(\d{4})/.exec(Ext.str(today)); return m ? +m[1] : new Date().getFullYear() }
 function has(list, x) { return Array.isArray(list) && list.indexOf(x) >= 0 }
 // filters: { does, open, self, gigs, shortlist: { id: true } | null, q }
 function entries(anchor, filters, today) {
@@ -31,19 +38,21 @@ function entries(anchor, filters, today) {
         return Ext.str(x.d.name) && Array.isArray(x.d.consent) && x.d.consent.length > 0
     }).filter(function (x) {
         return (!fl.does || has(x.d.does, fl.does)) && (!fl.open || has(x.d.open, fl.open)) && (!fl.self || has(x.d.self, fl.self))
-            && (!fl.gigs || x.d.gigs === fl.gigs) && (!fl.shortlist || !!fl.shortlist[x.id])
+            && (!fl.gigs || x.d.gigs === fl.gigs) && (!fl.stage || stageOf(x.d.since, yearOf(today)) === fl.stage) && (!fl.shortlist || !!fl.shortlist[x.id])
     })
     xs = Network.search(xs, fl.q)
     var seed = Ext.str(today)
+    var yr = yearOf(today)
     return xs.map(function (x) { return { id: x.id, author: x.author, d: x.d, stale: stale(x.d, today), k: hash(seed + "|" + x.id) } })
         .sort(function (a, b) { return (a.stale - b.stale) || (a.k - b.k) || (a.id < b.id ? -1 : 1) })
-        .map(function (x) { return { id: x.id, author: x.author, d: x.d, stale: x.stale } })
+        .map(function (x) { return { id: x.id, author: x.author, d: x.d, stale: x.stale, stage: stageOf(x.d.since, yr) } })
 }
 function facets(list) {
     var out = {}
     ;(list || []).forEach(function (x) {
         ["does", "open", "self"].forEach(function (k) { (Array.isArray(x.d[k]) ? x.d[k] : []).forEach(function (v) { out[k + ":" + v] = (out[k + ":" + v] || 0) + 1 }) })
         if (x.d.gigs) out["gigs:" + x.d.gigs] = (out["gigs:" + x.d.gigs] || 0) + 1
+        if (x.stage) out["stage:" + x.stage] = (out["stage:" + x.stage] || 0) + 1
     })
     return out
 }
