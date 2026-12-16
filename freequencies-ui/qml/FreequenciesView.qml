@@ -938,6 +938,25 @@ Item {
     readonly property var inviteList: Invites.invitesOf(root.membersAnchor, root.calsById, root.nowTick)
     readonly property var strangers: root.canInvite ? Invites.strangersOf(root.freqCals, root.scalaEvents, root.membersAnchor) : []
     readonly property var openCollectiveCals: Invites.openCals(root.freqCals).filter(function (c) { return Invites.canManage(c, root.addrFor(c)) })
+    // ── you (ADR 0019): your name for the collective, your role, what you added ──
+    function setMyName(name) {
+        var nm = Invites.str(name, 60).trim()
+        if (!nm) { root.notify(Fq.t("Write a name."), true); return }
+        availStore.name = nm
+        var a = root.membersAnchor
+        if (!a) { root.notify(Fq.t("Saved on this computer.")); return }
+        var mine = Invites.arrivalsOf(a).byAuthor[root.addrFor(root.calById(a.calendarId))]
+        root.putLatest(a, "joined", Invites.joinedData(nm, mine ? mine.invite : ""), Fq.t("Name saved. The collective sees it after the next sync."))
+    }
+    function myEventsCount() { return root.freqNights.filter(function (e) { return root.isMineOn(e, e.creatorId) }).length }
+    function myNetCount() {
+        var a = root.networkAnchor; if (!a) return 0
+        var n = 0
+        ;["venue", "gear", "crew", "media", "post", "pool", "answer"].forEach(function (k) { n += Ext.extOf(a, k).filter(function (x) { return root.isMineOn(a, Ext.str(x.author)) }).length })
+        return n
+    }
+    function openWhoYouAre() { root.refreshIdentities(); identitiesPopup.open() }
+    function showOnlyMine() { identitiesPopup.close(); root.section = "network"; networkView.onlyMine = true }
     function myName() { var a = Invites.arrivalsOf(root.membersAnchor).byAuthor[root.addrFor(root.homeCal)]; return (a && a.name) || availStore.name || "" }
     property bool collInviteBusy: false
     // form = { forName, role: member|organiser, days, cals: [calId] }; cb(code, message) on success.
@@ -1879,7 +1898,7 @@ Item {
                     color: idsMA.containsMouse ? root.cSurface : "transparent"
                     border.width: 1; border.color: Fq.rule
                     MText { anchors.centerIn: parent; text: Fq.t("Who you are"); caps: true; color: root.cSub }
-                    MouseArea { id: idsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.refreshIdentities(); identitiesPopup.open() } }
+                    MouseArea { id: idsMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.openWhoYouAre() }
                 }
             }
         }
@@ -3344,65 +3363,87 @@ Item {
 
     // ── identities popup (loam ADR 0004: service in loam_core, UI here) ────────
     property string newIdentityLabel: ""
+    property bool keysOpen: false          // the key manager is for later; folded by default
     Popup {
         id: identitiesPopup
         anchors.centerIn: Overlay.overlay
-        width: 460; modal: true; padding: Theme.spacing.large
+        width: 540; modal: true; padding: Theme.spacing.large
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
+        onOpened: youName.text = root.myName()
         ColumnLayout {
             width: parent.width; spacing: Theme.spacing.medium
             DText { text: (Fq.t("Who you are")).toUpperCase(); color: root.cText; size: 30 }
-            FText { text: Fq.t("Keys live in loam_core and never leave it. ★ = default for new calendars — tap an identity to make it the default.")
-                color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-            Repeater {
-                model: root.identities
+            // you, as the collective sees you
+            RowLayout { Layout.fillWidth: true; spacing: Theme.spacing.small
+                Field { id: youName; objectName: "youName"; Layout.fillWidth: true; placeholderText: Fq.t("Your name, as the collective sees it"); onAccepted: root.setMyName(text) }
+                FqButton { text: Fq.t("Save"); onClicked: root.setMyName(youName.text) } }
+            Repeater { model: root.freqCals
+                delegate: FText { required property var modelData; Layout.fillWidth: true; font.pixelSize: 12; color: root.cSub; textFormat: Text.PlainText
+                    text: (modelData.name || "—") + ": " + Fq.t(Nights.roleOf(modelData) || "viewer") } }
+            RowLayout { Layout.fillWidth: true; spacing: 12
+                FText { Layout.fillWidth: true; font.pixelSize: 12; color: root.cSub; wrapMode: Text.Wrap
+                    text: Fq.t("You added %1 events and %2 things in the Network. You can edit or remove all of them.", [root.myEventsCount(), root.myNetCount()]) }
+                Link { text: Fq.t("see mine →"); onClicked: root.showOnlyMine() } }
+            // there's no server account: what "logging out" means here
+            Sec { label: Fq.t("Leaving and logging out") }
+            FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; color: root.cText
+                text: Fq.t("There's no account on a server: you are you on this computer, with your keys kept in Loam. To log out, lock Loam in Basecamp: nothing can be signed as you until you unlock it, and changes made meanwhile wait on this computer. To leave a collective's calendar, use ✕ next to it: it goes from this computer, and an organiser can also take you off its members. Someone else on this computer should use their own computer account.") }
+            FText { Layout.fillWidth: true; font.pixelSize: 12; color: root.hd.unlocked ? root.cLime : root.cYellow
+                text: !root.hd.exists ? Fq.t("Loam: no main identity yet (this computer's own key signs).") : root.hd.unlocked ? Fq.t("Loam: unlocked, you're signed in.") : Fq.t("Loam: locked, you're logged out. Unlock it in Basecamp to sign again.") }
+            Sec { label: Fq.t("Keys on this computer"); action: root.keysOpen ? Fq.t("hide") : Fq.t("show"); onAct: root.keysOpen = !root.keysOpen }
+            ColumnLayout { visible: root.keysOpen; Layout.fillWidth: true; spacing: Theme.spacing.medium
+                FText { text: Fq.t("Keys live in loam_core and never leave it. ★ = default for new calendars — tap an identity to make it the default.")
+                    color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                Repeater {
+                    model: root.identities
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: Theme.spacing.small
+                        MouseArea {
+                            Layout.fillWidth: true; implicitHeight: idCol.implicitHeight; cursorShape: Qt.PointingHandCursor
+                            onClicked: { root.loamAsync("setDefaultIdentityId", [modelData.id], function () { root.refreshIdentities() }) }
+                            ColumnLayout {
+                                id: idCol; width: parent.width; spacing: 0
+                                FText {
+                                    text: (modelData.id === root.defaultIdentityId ? "★ " : "  ") + modelData.label
+                                          + "  ·  " + (modelData.kind === "keycard" ? "💳 Keycard" : modelData.kind)
+                                    color: root.cText; font.pixelSize: 13
+                                }
+                                FText { text: (modelData.address || "").substring(0, 14) + "…" + (modelData.address || "").slice(-4); color: root.cFaint; font.pixelSize: 12; font.family: "monospace" }
+                            }
+                        }
+                        FqButton {
+                            visible: modelData.kind === "soft"; text: "✎"
+                            onClicked: { root.renameTargetId = modelData.id; renameField.text = modelData.label; idRenamePopup.open() }
+                        }
+                        FqButton {
+                            visible: modelData.kind === "soft" || modelData.kind === "keycard"; text: "✕"
+                            // Guarded: removing an identity you sign calendars with orphans them (you can no
+                            // longer author there). Confirm + warn how many, instead of firing immediately.
+                            onClicked: {
+                                root.idRemoveId = modelData.id; root.idRemoveKind = modelData.kind
+                                root.idRemoveLabel = modelData.label; root.idRemoveAddr = modelData.address || ""
+                                idRemovePopup.open()
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true; Layout.topMargin: Theme.spacing.small; spacing: Theme.spacing.small
+                    Field { id: newIdField; Layout.fillWidth: true; placeholderText: Fq.t("new software identity name"); text: root.newIdentityLabel; onTextChanged: root.newIdentityLabel = text }
+                    FqButton {
+                        text: Fq.t("+ Add")
+                        onClicked: { root.loamAsync("addSoftIdentity", [newIdField.text.trim() || "Identity"], function () { root.refreshIdentities() }); newIdField.text = "" }
+                    }
+                }
+                // Enrol a physical Keycard as a loam identity (loam owns all keycard logic; scala just
+                // triggers it + shows the overlay). One card = one identity across phone + desktop.
                 RowLayout {
                     Layout.fillWidth: true; spacing: Theme.spacing.small
-                    MouseArea {
-                        Layout.fillWidth: true; implicitHeight: idCol.implicitHeight; cursorShape: Qt.PointingHandCursor
-                        onClicked: { root.loamAsync("setDefaultIdentityId", [modelData.id], function () { root.refreshIdentities() }) }
-                        ColumnLayout {
-                            id: idCol; width: parent.width; spacing: 0
-                            FText {
-                                text: (modelData.id === root.defaultIdentityId ? "★ " : "  ") + modelData.label
-                                      + "  ·  " + (modelData.kind === "keycard" ? "💳 Keycard" : modelData.kind)
-                                color: root.cText; font.pixelSize: 13
-                            }
-                            FText { text: (modelData.address || "").substring(0, 14) + "…" + (modelData.address || "").slice(-4); color: root.cFaint; font.pixelSize: 12; font.family: "monospace" }
-                        }
-                    }
+                    Field { id: kcLabelField; Layout.fillWidth: true; placeholderText: Fq.t("Keycard identity name") }
                     FqButton {
-                        visible: modelData.kind === "soft"; text: "✎"
-                        onClicked: { root.renameTargetId = modelData.id; renameField.text = modelData.label; idRenamePopup.open() }
+                        text: Fq.t("💳 Enroll Keycard")
+                        onClicked: { root.coreAsync("enrollKeycard", [kcLabelField.text.trim() || "My Keycard", "scala"]); kcLabelField.text = ""; identitiesPopup.close() }
                     }
-                    FqButton {
-                        visible: modelData.kind === "soft" || modelData.kind === "keycard"; text: "✕"
-                        // Guarded: removing an identity you sign calendars with orphans them (you can no
-                        // longer author there). Confirm + warn how many, instead of firing immediately.
-                        onClicked: {
-                            root.idRemoveId = modelData.id; root.idRemoveKind = modelData.kind
-                            root.idRemoveLabel = modelData.label; root.idRemoveAddr = modelData.address || ""
-                            idRemovePopup.open()
-                        }
-                    }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true; Layout.topMargin: Theme.spacing.small; spacing: Theme.spacing.small
-                Field { id: newIdField; Layout.fillWidth: true; placeholderText: Fq.t("new software identity name"); text: root.newIdentityLabel; onTextChanged: root.newIdentityLabel = text }
-                FqButton {
-                    text: Fq.t("+ Add")
-                    onClicked: { root.loamAsync("addSoftIdentity", [newIdField.text.trim() || "Identity"], function () { root.refreshIdentities() }); newIdField.text = "" }
-                }
-            }
-            // Enrol a physical Keycard as a loam identity (loam owns all keycard logic; scala just
-            // triggers it + shows the overlay). One card = one identity across phone + desktop.
-            RowLayout {
-                Layout.fillWidth: true; spacing: Theme.spacing.small
-                Field { id: kcLabelField; Layout.fillWidth: true; placeholderText: Fq.t("Keycard identity name") }
-                FqButton {
-                    text: Fq.t("💳 Enroll Keycard")
-                    onClicked: { root.coreAsync("enrollKeycard", [kcLabelField.text.trim() || "My Keycard", "scala"]); kcLabelField.text = ""; identitiesPopup.close() }
                 }
             }
             RowLayout {
@@ -4414,16 +4455,19 @@ Item {
         background: Rectangle { radius: 0; color: root.cSurface; border.width: 1; border.color: root.cSurface2 }
         ColumnLayout {
             anchors.fill: parent; spacing: Theme.spacing.small
-            DText { text: (Fq.t("Delete calendar?")).toUpperCase(); color: root.cText; size: 30 }
+            readonly property bool owns: !!root.pendingDeleteCal && Nights.roleOf(root.pendingDeleteCal) === "owner"
+            DText { text: (parent.owns ? Fq.t("Delete calendar?") : Fq.t("Leave calendar?")).toUpperCase(); color: root.cText; size: 30 }
             FText {
-                text: Fq.t("Remove \"") + (root.pendingDeleteCal ? (root.pendingDeleteCal.name || "calendar") : "") + Fq.t("\" from this device. Its local events are deleted. Peers who joined keep their own copy.")
+                text: parent.owns
+                    ? Fq.t("Remove \"") + (root.pendingDeleteCal ? (root.pendingDeleteCal.name || "calendar") : "") + Fq.t("\" from this device. Its local events are deleted. Peers who joined keep their own copy.")
+                    : Fq.t("Leave “%1”? It goes from this computer; the others keep it. To come back you'll need a new invite. An organiser can also take you off its members.", [root.pendingDeleteCal ? (root.pendingDeleteCal.name || "") : ""])
                 color: root.cFaint; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true
             }
             RowLayout {
                 Layout.fillWidth: true; Layout.topMargin: Theme.spacing.small
                 Item { Layout.fillWidth: true }
                 FqButton { text: Fq.t("Cancel"); onClicked: { root.pendingDeleteCal = null; deletePopup.close() } }
-                FqButton { text: Fq.t("Delete"); onClicked: root.deleteCalendar() }
+                FqButton { text: Nights.roleOf(root.pendingDeleteCal) === "owner" ? Fq.t("Delete") : Fq.t("Leave"); onClicked: root.deleteCalendar() }
             }
         }
     }
