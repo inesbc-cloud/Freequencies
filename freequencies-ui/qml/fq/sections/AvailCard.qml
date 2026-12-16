@@ -26,7 +26,7 @@ Rectangle {
         RowLayout { Layout.fillWidth: true
             FText { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 14; font.bold: true; textFormat: Text.PlainText; text: "📅 " + ac.avail.d.q }
             Badge { visible: ac.t.closed; text: Fq.t("closed"); tone: Fq.faint }
-            Link { visible: ac.avail.author === ac.me; text: Fq.t("edit"); tone: Fq.faint; onClicked: ac.edit() } }
+            Link { visible: ac.app.isMineOn(ac.host, ac.avail.author); text: Fq.t("edit"); tone: Fq.faint; onClicked: ac.edit() } }
         RowLayout { visible: !ac.app.availName && !ac.t.closed; Layout.fillWidth: true; spacing: 6
             Field { id: nameField; Layout.fillWidth: true; placeholderText: Fq.t("Your name (shown to others)")
                 onAccepted: if (text.trim()) ac.app.availName = text.trim().slice(0, 40) }

@@ -65,7 +65,7 @@ ColumnLayout {
                                 ColumnLayout {
                                     Layout.preferredWidth: 104; Layout.alignment: Qt.AlignTop; spacing: -6
                                     DText { text: Fq.fmtDate(new Date(row.modelData.startTime), "dd.MM"); size: 50 }
-                                    FText { text: Fq.fmtDate(new Date(row.modelData.startTime), "dddd").toUpperCase(); color: Fq.sub; font.pixelSize: 12; font.letterSpacing: 1.2 }
+                                    MText { caps: true; text: Fq.fmtDate(new Date(row.modelData.startTime), "dddd"); color: Fq.sub; }
                                 }
                                 Rectangle {
                                     visible: row.poster !== ""; Layout.preferredWidth: 70; Layout.preferredHeight: 88; Layout.alignment: Qt.AlignTop

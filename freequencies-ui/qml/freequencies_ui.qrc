@@ -12,13 +12,16 @@
         <file>fq/DText.qml</file>
         <file>fq/OtherCalendars.qml</file>
         <file>fq/lib/nights.js</file>
+        <file>fq/lib/invites.js</file>
         <file>fq/lib/colour.js</file>
         <file>fq/NightCard.qml</file>
         <file>fq/ColourBar.qml</file>
         <file>fq/Sec.qml</file>
         <file>fq/Chip.qml</file>
+        <file>fq/SideSwitch.qml</file>
         <file>fq/Badge.qml</file>
         <file>fq/Link.qml</file>
+        <file>fq/OwnLinks.qml</file>
         <file>fq/NightPanel.qml</file>
         <file>fq/sections/QuickFields.qml</file>
         <file>fq/sections/NotesSection.qml</file>
@@ -38,6 +41,7 @@
         <file>fq/lib/tickets.js</file>
         <file>fq/sections/TicketsSection.qml</file>
         <file>fq/popups/TicketsPopup.qml</file>
+        <file>fq/popups/PeoplePopup.qml</file>
         <file>fq/lib/files.js</file>
         <file>fq/sections/FilesSection.qml</file>
         <file>fq/lib/poster.js</file>
@@ -63,11 +67,19 @@
         <file>fq/FilterBar.qml</file>
         <file>fq/lib/clashes.js</file>
         <file>fq/lib/weather.js</file>
+        <file>fq/lib/privacy.js</file>
         <file>fq/lib/venues.js</file>
         <file>fq/lib/analytics.js</file>
-        <file>fq/views/VenuesView.qml</file>
-        <file>fq/views/AnalyticsView.qml</file>
         <file>fonts/BebasNeue-Regular.ttf</file>
+        <file>fonts/SpaceGrotesk-Regular.ttf</file>
+        <file>fonts/SpaceGrotesk-Medium.ttf</file>
+        <file>fonts/SpaceGrotesk-Bold.ttf</file>
+        <file>fonts/SpaceMono-Regular.ttf</file>
+        <file>fonts/SpaceMono-Bold.ttf</file>
+        <file>fq/MText.qml</file>
+        <file>fq/Fold.qml</file>
+        <file>fq/views/CampaignView.qml</file>
+        <file>fq/views/PostRow.qml</file>
         <file>fq/lib/details.js</file>
         <file>fq/lib/funding.js</file>
         <file>fq/sections/DetailsSection.qml</file>
@@ -81,8 +93,11 @@
         <file>fq/views/ProductionView.qml</file>
         <file>fq/views/HomeView.qml</file>
         <file>fq/lib/promo.js</file>
+        <file>fq/lib/artist.js</file>
         <file>fq/views/PromoCanvas.qml</file>
         <file>fq/views/PromoView.qml</file>
+        <file>fq/views/ArtistKitView.qml</file>
+        <file>fq/views/EpkSheet.qml</file>
         <file>fq/lib/listings.js</file>
         <file>fq/LisboaPanel.qml</file>
         <file>fq/popups/ListingPopup.qml</file>
@@ -97,15 +112,26 @@
         <file>fq/NavTab.qml</file>
         <file>fq/lib/network.js</file>
         <file>fq/popups/NetPopup.qml</file>
+        <file>fq/popups/ConfirmPopup.qml</file>
         <file>fq/sections/AvailCard.qml</file>
         <file>fq/sections/WeatherSection.qml</file>
         <file>fq/sections/PollCard.qml</file>
         <file>fq/sections/PollsSection.qml</file>
+        <file>fq/sections/PlanSection.qml</file>
         <file>fq/views/NetworkView.qml</file>
         <file>fq/lib/legal.js</file>
         <file>fq/lib/legal-content.js</file>
         <file>fq/views/ResourcesView.qml</file>
         <file>fq/popups/InspectionPopup.qml</file>
         <file>fq/popups/HelpPopup.qml</file>
+        <file>fq/lib/i18n.js</file>
+        <file>fq/lib/pool.js</file>
+        <file>fq/lib/mine.js</file>
+        <file>fq/lib/map.js</file>
+        <file>fq/lib/alerts.js</file>
+        <file>fq/views/PoolView.qml</file>
+        <file>fq/views/MapView.qml</file>
+        <file>fq/popups/AlertsPopup.qml</file>
+        <file>fq/popups/PrivacyPopup.qml</file>
     </qresource>
 </RCC>

@@ -15,9 +15,10 @@ TextField {
     font.pixelSize: 14
     font.family: Fq.body
     selectByMouse: true
+    leftPadding: 10; rightPadding: 10; topPadding: 7; bottomPadding: 7
     background: Rectangle {
         color: Fq.mantle
         border.width: 1
-        border.color: parent.activeFocus ? Fq.lime : Fq.line
+        border.color: parent.activeFocus ? Fq.lime : (parent.hovered ? Fq.faint : Fq.rule)
     }
 }

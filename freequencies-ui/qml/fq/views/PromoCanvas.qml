@@ -10,6 +10,7 @@ Rectangle {
     property string tpl: "announce"
     property var f: ({ kicker: "", big: "", lines: [], rows: [], foot: "" })
     property string photo: ""          // file:// url, or ""
+    signal photoFailed()
     property string logo: ""           // file:// url, or ""
     property string logoText: ""       // shown when there's no logo image
     property bool whiteText: true
@@ -27,6 +28,8 @@ Rectangle {
     Image {
         anchors.fill: parent; visible: cv.photo !== ""; source: cv.photo
         fillMode: Image.PreserveAspectCrop; asynchronous: false; cache: false; smooth: true
+        sourceSize.width: 2400      // a phone photo is 4000+ px: plenty for 1080 wide, far less memory
+        onStatusChanged: if (status === Image.Error && cv.photo !== "") cv.photoFailed()
     }
     // keep text readable on a photo: a soft shade behind the top and the bottom
     Rectangle {

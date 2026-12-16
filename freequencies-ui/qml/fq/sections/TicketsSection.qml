@@ -30,5 +30,5 @@ ColumnLayout {
         }
     }
     Link { visible: !!tk.t && !!tk.t.url; text: tk.t && tk.t.url ? Fq.t("open ticket page ↗  ") + String(tk.t.url).replace(/^https?:\/\//, "") : ""
-           onClicked: Qt.openUrlExternally(tk.t.url) }
+           onClicked: Fq.openLink(tk.t.url) }
 }

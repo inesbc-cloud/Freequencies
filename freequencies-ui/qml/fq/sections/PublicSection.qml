@@ -33,7 +33,7 @@ ColumnLayout {
                 Layout.fillWidth: true; spacing: 14
                 Link { visible: !pu.link && pu.canEdit; text: Fq.t("make public →"); onClicked: pu.makePublic() }
                 Link { visible: !!pu.pcal && pu.app.isEditorOf(pu.pcal); text: Fq.t("copy link for attendees"); onClicked: pu.app.copyInvite(pu.pcal.id, "viewer") }
-                Link { visible: !!pu.link && ((!!pu.cal && pu.link.author === pu.cal.authorAddr) || pu.app.isEditorOf(pu.cal)); text: Fq.t("make private"); tone: Fq.red
+                Link { visible: !!pu.link && (pu.app.isMineOn(pu.night, pu.link.author) || pu.app.isEditorOf(pu.cal)); text: Fq.t("make private"); tone: Fq.red
                        onClicked: pu.app.deleteItem(pu.night, pu.link.id, "No longer public: its copy now says Cancelled") }
             }
         }

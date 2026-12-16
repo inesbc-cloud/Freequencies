@@ -8,7 +8,7 @@ ColumnLayout {
     property var app                       // FreequenciesView root
     visible: app.otherCals.length > 0
     spacing: 4
-    FText { text: Fq.t(">_ OTHER CALENDARS"); color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2; Layout.topMargin: 6 }
+    MText { caps: true; text: Fq.t(">_ OTHER CALENDARS"); color: Fq.faint; Layout.topMargin: 6 }
     Repeater {
         model: oc.app.otherCals
         delegate: ColumnLayout {

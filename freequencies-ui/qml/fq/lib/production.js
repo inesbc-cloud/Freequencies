@@ -197,6 +197,21 @@ function moduleDef(plan, id) {
     return c ? { t: c.name, tables: [c.id], custom: true } : null
 }
 function modulesOf(plan) { return plan ? plan.modules.filter(function (m) { return !!moduleDef(plan, m) }) : [] }
+// The plan page shows only the plan's own modules: the event's sections (line-up, crew, budget,
+// tickets, posts, gear, files) are edited in the event itself (ADR 0018). Old plans keep them
+// listed in `modules`; they are just not shown twice.
+function planModules(plan) { return modulesOf(plan).filter(function (m) { return !moduleDef(plan, m).section }) }
+function missingPlanModules(plan) { return MOD_ORDER.filter(function (m) { return !MODULES[m].section && (!plan || plan.modules.indexOf(m) < 0) }) }
+// The next milestone not done (overdue ones first), for the event's Plan line.
+function nextMilestone(night) {
+    var ms = rowsOf(night, "milestones"), best = null
+    for (var i = 0; i < ms.length; i++) {
+        var c = ms[i].cells; if (c.done === true) continue
+        var due = dueOf(night, c.t); if (due === null) continue
+        if (!best || due < best.due) best = { task: Ext.str(c.task), due: due }
+    }
+    return best
+}
 function missingModules(plan) { return MOD_ORDER.filter(function (m) { return !plan || plan.modules.indexOf(m) < 0 }) }
 
 // ── values ──

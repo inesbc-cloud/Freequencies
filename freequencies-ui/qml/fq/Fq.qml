@@ -13,22 +13,25 @@ QtObject {
     function setSkin(k) { langStore.skin = k === "pixel" ? k : "classic" }
     readonly property var skins: ["classic", "pixel"]
     readonly property var pal: ({
-        classic: { ground: "#050805", mantle: "#0a110a", surface: "#111c11", surface2: "#1a2c1d", line: "#223a26", ink: "#050805",
-                   text: "#d6efd6", sub: "#a3c4a3", faint: "#6f8f6f", lime: "#6ef600", acid: "#7bf686", signal: "#4aa8ff", bracket: "#2f6bff",
+        // near-black with a whisper of green, bone-white type, lime only where it means something
+        classic: { ground: "#070807", mantle: "#0b0d0b", surface: "#121512", surface2: "#1a1f1a", line: "#1f251f", rule: "#2c342c", ink: "#070807",
+                   text: "#e9ece4", sub: "#a7ada2", faint: "#6b7267", lime: "#6ef600", acid: "#9dff5c", signal: "#4aa8ff", bracket: "#2f6bff",
                    warn: "#ffc531", red: "#ff5a4a", pink: "#ff6ad5", listing: "#ff6ad5",
                    swatch: ["#6ef600", "#4aa8ff", "#ff6ad5", "#ffc531", "#3fe0d0", "#b98cff", "#ff8a3d", "#7bf686"] },
-        // deep space, magenta and cyan, a limited 8-bit palette
-        pixel:   { ground: "#0b0b2e", mantle: "#121247", surface: "#1a1a63", surface2: "#24248a", line: "#3a3ac8", ink: "#0b0b2e",
-                   text: "#f4f4ff", sub: "#c2c2ff", faint: "#8c8cdc", lime: "#ff4fd8", acid: "#3ef0ff", signal: "#3ef0ff", bracket: "#8f6bff",
-                   warn: "#ffd93f", red: "#ff5c5c", pink: "#ff9bf0", listing: "#ff8a3d",
-                   swatch: ["#ff4fd8", "#3ef0ff", "#ffd93f", "#5cff7a", "#ff8a3d", "#8f6bff", "#ff5c5c", "#f4f4ff"] }
+        // 8-bit on paper: an off-white ground, deep-space navy ink, magenta and teal, a limited
+        // palette dark enough to read on a light page (it used to be purple-black space)
+        pixel:   { ground: "#f3f0e6", mantle: "#ebe7da", surface: "#e2ddcd", surface2: "#d6d0bc", line: "#d3cdd9", rule: "#8b86b3", ink: "#fbf8ef",
+                   text: "#1d1b4b", sub: "#46447a", faint: "#7f7da3", lime: "#d4168f", acid: "#007f95", signal: "#0a7fa8", bracket: "#5b3fd1",
+                   warn: "#b06f00", red: "#cc2b2b", pink: "#b81f8a", listing: "#d35a00",
+                   swatch: ["#d4168f", "#007f95", "#b58500", "#1f9a3c", "#d35a00", "#5b3fd1", "#cc2b2b", "#1d1b4b"] }
     })
     readonly property var p: pal[skin] || pal.classic
     readonly property color ground:   p.ground
     readonly property color mantle:   p.mantle
     readonly property color surface:  p.surface
     readonly property color surface2: p.surface2
-    readonly property color line:     p.line
+    readonly property color line:     p.line      // hairlines between things (rows, panes)
+    readonly property color rule:     p.rule      // a stronger line: outlines of fields, buttons, frames
     readonly property color ink:      p.ink       // text on the primary colour
     readonly property color text:     p.text
     readonly property color sub:      p.sub
@@ -48,17 +51,40 @@ QtObject {
     readonly property var swatch: p.swatch
     readonly property int bw: skin === "pixel" ? 2 : 1     // border width: chunky in 8-bit
 
-    // fonts (#4): Bebas Neue for display (bundled, OFL); FT88 Serif for everything else
-    // (Velvetyne, OFL: drop it in qml/fonts/FT88-Serif.otf, see the README there; monospace until then)
+    // ── type: three faces, each with one job ──
+    //  display  Bebas Neue (OFL): page titles, big dates and numbers, act names
+    //  body     Space Grotesk (OFL): everything you read: names, sentences, fields, buttons
+    //  mono     Space Mono (OFL, Space Grotesk's sibling): small labels, times, counts, ">_" heads
+    // All bundled in qml/fonts/, so every machine renders the same thing.
     property FontLoader bebasLoader: FontLoader { source: "../fonts/BebasNeue-Regular.ttf" }
-    property FontLoader ft88Loader: FontLoader { source: "../fonts/FT88-Serif.otf" }
+    property FontLoader groteskLoader: FontLoader { source: "../fonts/SpaceGrotesk-Regular.ttf" }
+    property FontLoader groteskMedium: FontLoader { source: "../fonts/SpaceGrotesk-Medium.ttf" }
+    property FontLoader groteskBold: FontLoader { source: "../fonts/SpaceGrotesk-Bold.ttf" }
+    property FontLoader monoLoader: FontLoader { source: "../fonts/SpaceMono-Regular.ttf" }
+    property FontLoader monoBold: FontLoader { source: "../fonts/SpaceMono-Bold.ttf" }
     property FontLoader pixelLoader: FontLoader { source: "../fonts/PressStart2P-Regular.ttf" }
     readonly property string bebas: bebasLoader.status === FontLoader.Ready ? bebasLoader.font.family : "Impact"
     readonly property string display: skin === "pixel" ? (pixelLoader.status === FontLoader.Ready ? pixelLoader.font.family : "Courier New")
                                     : bebas
     // the pixel font is wide: display text shrinks by this in the 8-bit skin
     readonly property real displayScale: skin === "pixel" ? (pixelLoader.status === FontLoader.Ready ? 0.42 : 0.8) : 1.0
-    readonly property string body: skin === "pixel" ? "Menlo" : (ft88Loader.status === FontLoader.Ready ? ft88Loader.font.family : "monospace")
+    readonly property string mono: monoLoader.status === FontLoader.Ready ? monoLoader.font.family : "monospace"
+    readonly property string body: skin === "pixel" ? mono
+                                 : (groteskLoader.status === FontLoader.Ready ? groteskLoader.font.family : "sans-serif")
+
+    // type scale (px): use these, not new numbers
+    readonly property int fsMeta: 11      // mono labels, timestamps, counts
+    readonly property int fsSmall: 12     // secondary lines
+    readonly property int fsBody: 14      // default reading size
+    readonly property int fsLead: 16      // row titles, intro lines
+    readonly property real track: 1.4     // letter-spacing for uppercase mono labels
+    // spacing scale (px): 4-based
+    readonly property int s1: 4
+    readonly property int s2: 8
+    readonly property int s3: 12
+    readonly property int s4: 16
+    readonly property int s5: 24
+    readonly property int s6: 32
 
     // ── language: English or European Portuguese (lib/i18n.js), switched top right, remembered ──
     property Settings langStore: Settings { category: "freequencies"; property string lang: "en"; property string skin: "classic" }
@@ -71,6 +97,10 @@ QtObject {
         if (args) for (var i = 0; i < args.length; i++) out = out.split("%" + (i + 1)).join(String(args[i]))
         return out
     }
+    // Web links (ADR 0019): Basecamp views can't always open the browser themselves, so the view
+    // sets `opener` to a function that asks freequencies_core (0.5.0+) and falls back to Qt + copy.
+    property var opener: null
+    function openLink(u) { var x = String(u || "").trim(); if (!x) return; if (opener) opener(x); else Fq.openLink(x) }
     // Dates and times with weekday / month names in the chosen language.
     readonly property var loc: Qt.locale(lang === "pt" ? "pt_PT" : "en_GB")
     function fmtDate(d, f) { var x = d instanceof Date ? d : new Date(d); return lang === "pt" ? x.toLocaleDateString(loc, f) : Qt.formatDate(x, f) }

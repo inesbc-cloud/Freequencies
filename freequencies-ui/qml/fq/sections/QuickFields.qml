@@ -22,7 +22,7 @@ ColumnLayout {
                 onClicked: if (!on) qf.app.setNightField(qf.night, "status", modelData) } }
     }
     Sec { label: Fq.t("Venue"); action: Nights.fieldOf(qf.night, "venue") ? Fq.t("map ↗") : ""
-          onAct: Qt.openUrlExternally("https://www.openstreetmap.org/search?query=" + encodeURIComponent(Nights.fieldOf(qf.night, "venue") + ", Lisboa")) }
+          onAct: Fq.openLink("https://www.openstreetmap.org/search?query=" + encodeURIComponent(Nights.fieldOf(qf.night, "venue") + ", Lisboa")) }
     RowLayout {
         Layout.fillWidth: true; spacing: 6
         Field { id: venueIn; Layout.fillWidth: true; enabled: qf.canEdit; text: Nights.fieldOf(qf.night, "venue"); placeholderText: Fq.t("Where it happens")

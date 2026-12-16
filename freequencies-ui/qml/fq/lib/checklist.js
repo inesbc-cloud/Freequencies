@@ -26,7 +26,7 @@ function parse(kind, text, when, extra) {
     var d
     if (kind === "task") { d = { text: text, cat: extra.cat || "other", done: extra.done === true }; if (when !== null) d.due = when }
     else if (kind === "gear") d = { item: text, done: extra.done === true }
-    else if (kind === "post") { d = { text: text, channel: extra.channel || "Instagram", done: extra.done === true }; if (when !== null) d.when = when }
+    else if (kind === "post") { d = { text: text, channel: extra.channel || "Instagram", done: extra.done === true }; if (when !== null) d.when = when; if (extra.tpl !== undefined) d.tpl = extra.tpl }
     else return { error: "Unknown kind " + kind }
     return { data: d }
 }
@@ -49,7 +49,7 @@ function missingPresets(ev, n) {
 }
 
 // ── social posts (#19): ext kind "post" {text, when?, channel, done}
-var channels = ["Instagram", "Luma", "X", "Newsletter", "Radio", "Other"]
+var channels = ["Instagram", "IG story", "Listings", "Telegram", "WhatsApp", "Newsletter", "Posters", "Radio", "Luma", "X", "Other"]
 function postsOf(ev) {
     var xs = Ext.itemsOf(ev, "post")
     xs.sort(function (a, b) { return (Ext.num(a.d.when) || 9e15) - (Ext.num(b.d.when) || 9e15) })

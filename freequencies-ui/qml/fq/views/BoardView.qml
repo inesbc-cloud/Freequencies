@@ -18,7 +18,7 @@ ColumnLayout {
 
     Flow {
         Layout.fillWidth: true; spacing: 6
-        FText { text: Fq.t("COLUMNS"); color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2; height: 26; verticalAlignment: Text.AlignVCenter }
+        MText { caps: true; text: Fq.t("COLUMNS"); color: Fq.faint; height: 26; verticalAlignment: Text.AlignVCenter }
         Repeater { model: [{ id: "venue", l: Fq.t("Venue") }, { id: "status", l: Fq.t("Status") }, { id: "calendar", l: Fq.t("Calendar") }]
             delegate: Chip { required property var modelData; text: Fq.t(modelData.l); on: bv.app.laneBy === modelData.id; onClicked: bv.app.laneBy = modelData.id } }
         FText { text: Fq.t("· drop an event in another column to change its ") + bv.app.laneBy; color: Fq.faint; font.pixelSize: 12; height: 26; verticalAlignment: Text.AlignVCenter
@@ -58,7 +58,7 @@ ColumnLayout {
                         color: dayRow.weekend ? Fq.mantle : "transparent"; border.width: 1; border.color: Fq.line
                         Column {
                             x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: -3
-                            FText { text: Fq.fmtDate(new Date(dayRow.modelData.date), "ddd").toUpperCase(); color: dayRow.isToday ? Fq.lime : Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2 }
+                            MText { caps: true; text: Fq.fmtDate(new Date(dayRow.modelData.date), "ddd"); color: dayRow.isToday ? Fq.lime : Fq.faint; }
                             DText { text: Fq.fmtDate(new Date(dayRow.modelData.date), "dd.MM"); color: dayRow.isToday ? Fq.lime : Fq.sub; size: 22 }
                         }
                     }

@@ -10,7 +10,7 @@ ColumnLayout {
     property var app
     spacing: 4
     readonly property var st: app.listingsStatus
-    FText { text: Fq.t(">_ LISBOA"); color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2; Layout.topMargin: 6 }
+    MText { caps: true; text: Fq.t(">_ LISBOA"); color: Fq.faint; Layout.topMargin: 6 }
 
     RowLayout {
         Layout.fillWidth: true; spacing: 8

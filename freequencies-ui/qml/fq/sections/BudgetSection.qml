@@ -49,7 +49,7 @@ ColumnLayout {
                 Layout.fillWidth: true; Layout.preferredHeight: 52; color: "transparent"; border.width: 1
                 border.color: result ? (modelData.v >= 0 ? Fq.lime : Fq.red) : Fq.line
                 Column { x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: -3
-                    FText { text: Fq.t(modelData.l).toUpperCase(); color: Fq.faint; font.pixelSize: 12; font.letterSpacing: 1.2 }
+                    MText { caps: true; text: Fq.t(modelData.l); color: Fq.faint; }
                     DText { text: Money.money(modelData.v, bs.mo.cur); size: 22; color: parent.parent.result ? (modelData.v >= 0 ? Fq.lime : Fq.red) : Fq.text } }
             }
         }

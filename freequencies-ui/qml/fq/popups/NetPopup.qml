@@ -20,7 +20,7 @@ Win {
     property var extra: ({})                  // merged into the data (e.g. { gear: id })
     property var vals: ({})
     readonly property var spec: Network.SPECS[kind]
-    title: (item ? "" : "new_") + kind + ".exe"
+    title: (item ? "" : "new_") + (kind === "avail" ? "poll" : kind) + ".exe"
     width: Math.min(560, (parent ? parent.width : 560) - 40)
 
     function openFor(k, it, tgt, ex, preset) {
@@ -49,6 +49,12 @@ Win {
         ColumnLayout {
             id: body
             width: parent.width; spacing: 7
+            // one "+ Poll" for both kinds (ADR 0018): vote on options, or find a date
+            Flow { visible: !np.item && (np.kind === "poll" || np.kind === "avail"); Layout.fillWidth: true; spacing: 6
+                Chip { objectName: "pollKindVote"; text: Fq.t("Vote on options"); on: np.kind === "poll"; onClicked: if (np.kind !== "poll") np.openFor("poll", null, np.target, np.extra) }
+                Chip { objectName: "pollKindDate"; text: Fq.t("Find a date (when can you?)"); on: np.kind === "avail"; onClicked: if (np.kind !== "avail") np.openFor("avail", null, np.target, np.extra) } }
+            FText { visible: np.kind === "pool"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12
+                text: Fq.t("Add yourself, not someone else. Everything here is seen by Lisboa members only and never goes into public copies. Only your name, contact and consent are needed. Under “How you describe yourself”, tick only what you want every member to see, or nothing. You can change it or remove yourself at any time.") }
             Repeater {
                 model: np.spec ? np.spec.fields : []
                 delegate: ColumnLayout {

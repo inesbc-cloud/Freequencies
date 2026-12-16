@@ -12,7 +12,7 @@ Nights are Scala events; Freequencies data rides in Scala's `ext` items (ADRs 00
 | `qml/Field.qml` | Scala's text field, restyled |
 | `qml/fq/` | Freequencies' own pieces, one file per thing: components, sections of the night panel, views, popups |
 | `qml/fq/lib/*.js` | Freequencies logic as plain JavaScript libraries (no Qt calls), unit-tested in Node |
-| `qml/fonts/` | Bebas Neue (bundled) and FT88 Serif (add it, see the README there) |
+| `qml/fonts/` | Bebas Neue, Space Grotesk, Space Mono (all bundled, OFL; see the README there) |
 | `qml-harness/preview/` | Offscreen preview against a mock bridge (Scala, Loam, Kith, WhisperBox) |
 | `test/` | Node tests for `qml/fq/lib` |
 

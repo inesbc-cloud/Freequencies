@@ -35,7 +35,7 @@ ColumnLayout {
             text: Fq.t("Expected audience, tickets, age policy, accessibility. All optional.") }
         FText { visible: Details.summary(ds.d) !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13; text: Details.summary(ds.d, Fq.t) }
         FText { visible: !!ds.d.access; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Fq.sub; font.pixelSize: 12; textFormat: Text.PlainText; text: Fq.t("Access: ") + (ds.d.access || "") }
-        Link { visible: !!ds.d.link; text: ds.d.link || ""; onClicked: Qt.openUrlExternally(ds.d.link) }
+        Link { visible: !!ds.d.link; text: ds.d.link || ""; onClicked: Fq.openLink(ds.d.link) }
     }
 
     // edit view

@@ -18,6 +18,7 @@ Win {
     property bool done: false
     property string dir: "out"             // budget lines (#18)
     property string channel: "Instagram"   // social posts (#19)
+    property var tpl: undefined            // a post's asset template (campaign planner), kept as it was
     readonly property var labels: ({ task: "task", gear: "gear", budget: "budget_line", post: "social_post" })
     title: (id_ ? "" : "new_") + (labels[kind] || "item") + ".exe"
     // The date and time fields read and write local time.
@@ -40,10 +41,10 @@ Win {
         open(); textIn.forceActiveFocus()
     }
     function extraOpen(d) {
-        dir = d.dir === "in" ? "in" : "out"; channel = d.channel || "Instagram"
+        dir = d.dir === "in" ? "in" : "out"; channel = d.channel || "Instagram"; tpl = d.tpl
         amountIn.text = Ext.num(d.amount) !== null ? String(d.amount) : ""; curIn.text = d.currency || "EUR"
     }
-    function extraData() { return ({ cat: cat, done: done, channel: channel }) }
+    function extraData() { return ({ cat: cat, done: done, channel: channel, tpl: tpl }) }
     function save() {
         var w = whenOf()
         if (w === undefined) { app.notify(Fq.t("Use a date like 2026-11-24 and a time like 18:00."), true); return }
