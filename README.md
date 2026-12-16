@@ -26,9 +26,14 @@ needs, built in the Scala repo so every Scala user gets them too.
 - [Decisions (ADRs)](docs/adr/0000-index.md)
 - [The original plan](docs/plan-2026-09-22.md): requirements and where each one lives
 
-## Licence
+## Open source
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your option.
+Freequencies is free and open source software, dual-licensed under [MIT](LICENSE-MIT) or
+[Apache 2.0](LICENSE-APACHE), at your option. Anyone can use it, study it, change it and share it.
+
+- **Privacy and security**: what leaves your device, who sees what, known limits, and how to report
+  a vulnerability: [SECURITY.md](SECURITY.md) (English and Portuguese).
+- **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Desktop app
 
